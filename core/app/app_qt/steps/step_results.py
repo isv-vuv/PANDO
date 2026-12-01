@@ -640,7 +640,18 @@ class ResultsStepWidget(_Q_WIDGET_BASE):
         ]
 
     def _on_open_all_in_qgis(self) -> None:
-        open_in_qgis(self._all_result_layers(), project_path=self.project_path, title="all_results")
+        layers = self._all_result_layers()
+        network_dir = Path(self.project_path) / "processed/osm/04_network"
+        for filename in (
+            "road_network_hierarchical_modified.osm.pbf",
+            "road_network_hierarchical_modified.osm",
+            "hierarchical_network_modified.osm",
+        ):
+            network = network_dir / filename
+            if network.is_file():
+                layers.append(network)
+                break
+        open_in_qgis(layers, project_path=self.project_path, title="all_results")
 
     def _show_layers_in_map(self, layer_paths, title) -> None:
         self.edit_session.last_preview = (list(layer_paths), title)

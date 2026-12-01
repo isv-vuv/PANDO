@@ -49,7 +49,7 @@ def point_blob(x, y, srs_id):
 
 
 def centrality_level(value):
-    """Model 6 stores TypeNo as text; other models use integer fields."""
+    """Accept integer TypeNo values and text from older Model 6 outputs."""
     try:
         return int(value)
     except (TypeError, ValueError):

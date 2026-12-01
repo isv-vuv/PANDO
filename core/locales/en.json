@@ -611,6 +611,7 @@
     "step6_status_running": "Status: Visum processing in progress...",
     "step6_status_visum_failed": "Visum processing cancelled or failed.",
     "step6_status_visum_success": "Visum processing completed successfully.",
+    "step6_layer_road_network": "Road Network",
     "step6_title": "Step 8: Results and Evaluation",
     "step6_title_error": "Error",
     "step6_title_success": "Success",

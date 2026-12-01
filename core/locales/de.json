@@ -611,6 +611,7 @@
     "step6_status_running": "Status: Visum-Verarbeitung läuft...",
     "step6_status_visum_failed": "Visum-Verarbeitung abgebrochen oder fehlerhaft.",
     "step6_status_visum_success": "Visum-Verarbeitung erfolgreich abgeschlossen.",
+    "step6_layer_road_network": "Straßennetz",
     "step6_title": "Schritt 8: Ergebnisse und Auswertung",
     "step6_title_error": "Fehler",
     "step6_title_success": "Erfolg",

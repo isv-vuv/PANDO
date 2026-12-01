@@ -27,8 +27,17 @@ def result_paths(root, group):
     return [Path(root) / "processed/qgis_output" / name for name in RESULT_GROUPS[group]]
 
 def load_result_layer(path, name=None):
-    from qgis.core import QgsCategorizedSymbolRenderer, QgsMarkerSymbol, QgsRasterLayer, QgsVectorLayer
+    from qgis.core import QgsCategorizedSymbolRenderer, QgsLineSymbol, QgsMarkerSymbol, QgsRasterLayer, QgsSingleSymbolRenderer, QgsVectorLayer
     path = Path(path)
+    if path.name.lower().endswith((".osm", ".osm.pbf")):
+        from core.locales import localizer
+        layer = QgsVectorLayer(f"{path}|layername=lines", name or localizer.get_string("step6_layer_road_network"), "ogr")
+        if not layer.isValid():
+            raise ValueError(f"Ungültiger Kartenlayer: {path}")
+        layer.setRenderer(QgsSingleSymbolRenderer(QgsLineSymbol.createSimple({
+            "line_color": "52,70,89,255", "line_width": "0.16",
+        })))
+        return layer
     layer = (QgsRasterLayer(str(path), name or path.stem, "gdal")
              if path.suffix.lower() in (".tif", ".tiff", ".asc", ".sdat")
              else QgsVectorLayer(str(path), name or path.stem, "ogr"))
@@ -159,7 +168,7 @@ def layer_draw_order_key(layer_path: str | Path) -> int:
     suffix = Path(layer_path).suffix.lower()
 
     # 1. Model 6 (Assembled Final Zones)
-    if "centroid" in name:
+    if "centroid" in name or name.startswith(("road_network_hierarchical_", "hierarchical_network_")):
         return 10
     if name == "zones" or name.startswith("zone_assembled") or name.startswith("06_"):
         return 11

@@ -3977,8 +3977,8 @@
                 <Option name="name" type="QString" value="TypeNo"/>
                 <Option name="precision" type="int" value="0"/>
                 <Option name="sub_type" type="int" value="0"/>
-                <Option name="type" type="int" value="10"/>
-                <Option name="type_name" type="QString" value="text"/>
+                <Option name="type" type="int" value="2"/>
+                <Option name="type_name" type="QString" value="integer"/>
               </Option>
               <Option type="Map">
                 <Option name="alias" type="invalid"/>
