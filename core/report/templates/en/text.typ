@@ -113,8 +113,12 @@ The methodology used to calculate the results is described in @GenerischeVerkehr
 = Accessibility
 
 #if visum.status == "done" [
-  #for graphic in visum.at("accessibility_figures", default: ()) [
-    #figure(image(graphic.path), caption: [#graphic.caption])
+  #let previous-figures = visum.at("accessibility_figures", default: ())
+  #for mode in visum.at("accessibility_modes", default: ((figures: previous-figures),)) [
+    #if "title" in mode { heading(level: 2, mode.title) }
+    #for graphic in mode.figures [
+      #figure(image(graphic.path), caption: [#graphic.caption])
+    ]
   ]
 ] else [
   #visum.message

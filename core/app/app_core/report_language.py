@@ -1,8 +1,17 @@
 """Translations for generated report graphics, independent of the UI language."""
 
 ENGLISH = {
-    'Erreichbarkeitsanalyse im Planungsraum': 'Accessibility analysis in the planning area',
-    'Erreichbarkeitsanalyse im Planungs- und Einflussraum': 'Accessibility analysis in the planning and impact areas',
+    'Reisezeit zum jeweils nächsten Ziel ({destination}) im Kartenausschnitt „{area}“.': 'Travel time to the nearest destination ({destination}) in the “{area}” map view.',
+    'Erreichbarkeitskarten exportieren ({destination}) …': 'Exporting accessibility maps ({destination}) …',
+    'Pkw': 'Car',
+    'Öffentlicher Verkehr (ÖV)': 'Public transport',
+    'Fahrrad': 'Cycling',
+    'Fußverkehr': 'Walking',
+    'Ober- oder Mittelzentrum': 'higher- or medium-order centre',
+    'Unterzentrum oder höherrangiges Zentrum': 'lower-order centre or above',
+    'Klein-/Lokalzentrum oder höherrangiges Zentrum': 'small or local centre or above',
+    'Schule': 'school',
+    'Planungs- und Einflussraum': 'Planning and impact areas',
     'Planungs- und Einflussräume': 'Planning and impact areas',
     'Planungsraum': 'Planning area',
     'Einflussraum 1': 'Impact area 1',
