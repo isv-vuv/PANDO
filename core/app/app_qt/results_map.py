@@ -29,7 +29,7 @@ class ResultsMapWidget(_Q_WIDGET_BASE):
 
     edits_changed = pyqtSignal() if pyqtSignal else None
 
-    def __init__(self, localizer, parent=None, edit_session=None):
+    def __init__(self, localizer, parent=None, edit_session=None, *, layers_on_left=False):
         super().__init__(parent)
         require_qgis_qt()
         self.localizer = localizer
@@ -40,6 +40,7 @@ class ResultsMapWidget(_Q_WIDGET_BASE):
         self.editor = None
         self._base_crs = None
         self._planning_view = False
+        self._layers_on_left = layers_on_left
 
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -136,15 +137,34 @@ class ResultsMapWidget(_Q_WIDGET_BASE):
         self.edit_tool = CentralityMapTool(self)
         self.target_layer.currentIndexChanged.connect(self._target_changed)
         self.attribution = OsmAttributionOverlay(self.canvas, localizer)
-        layout.addWidget(self.canvas, 1)
-
         self.layer_view = QgsLayerTreeView(self)
         self.layer_model = QgsLayerTreeModel(self.project.layerTreeRoot(), self)
         self.layer_model.setFlag(QgsLayerTreeModel.Flag.AllowNodeChangeVisibility, True)
         self.layer_view.setModel(self.layer_model)
         self.layer_view.setHeaderHidden(True)
-        self.layer_view.setMaximumHeight(190)
-        layout.addWidget(self.layer_view)
+        if layers_on_left:
+            splitter = QtWidgets.QSplitter(qt_enum(Qt, 'Horizontal', 'Orientation'), self)
+            layer_panel = QtWidgets.QWidget(splitter)
+            layer_layout = QtWidgets.QVBoxLayout(layer_panel)
+            layer_layout.setContentsMargins(0, 0, 0, 0)
+            target_label = QtWidgets.QLabel(self._text('centres_target'), layer_panel)
+            target_label.setBuddy(self.target_layer)
+            layer_layout.addWidget(target_label)
+            layer_layout.addWidget(self.target_layer)
+            self.target_layer.show()
+            layer_layout.addWidget(self.layer_view, 1)
+            self.layer_view.currentLayerChanged.connect(self._select_edit_layer)
+            splitter.addWidget(layer_panel)
+            splitter.addWidget(self.canvas)
+            splitter.setChildrenCollapsible(False)
+            splitter.setStretchFactor(0, 0)
+            splitter.setStretchFactor(1, 1)
+            splitter.setSizes([240, 720])
+            layout.addWidget(splitter, 1)
+        else:
+            self.layer_view.setMaximumHeight(190)
+            layout.addWidget(self.canvas, 1)
+            layout.addWidget(self.layer_view)
 
         self.status = QtWidgets.QLabel(self._text("step6_map_hint"), self)
         self.status.setWordWrap(True)
@@ -425,13 +445,26 @@ class ResultsMapWidget(_Q_WIDGET_BASE):
         self.editor = None
         layer = self.project.mapLayer(self.target_layer.currentData())
         if layer:
+            from pathlib import Path
             from core.app.app_qt.centrality_editor import CentralityEditor
-            self.editor = CentralityEditor(self.edit_session.root, layer)
+            traffic_zones = None
+            if self.edit_session.before_visum:
+                path = self.edit_session.root / 'processed/qgis_output/model6_ZoneAssembler/zones.gpkg'
+                traffic_zones = next((
+                    candidate for candidate in self.project.mapLayers().values()
+                    if candidate.isValid() and Path(candidate.source().split('|')[0]).resolve() == path
+                    and candidate.fields().lookupField('ZONENO') >= 0
+                ), None)
+            self.editor = CentralityEditor(self.edit_session.root, layer, traffic_zones=traffic_zones)
         for button in self.edit_buttons.values():
             button.setEnabled(self.editor is not None and not self.edit_session.busy)
         self._update_target_menu()
 
     def _update_target_menu(self):
+        if self._layers_on_left:
+            self.target_button.hide()
+            self.target_layer.setEnabled(self.target_layer.count() > 0)
+            return
         self.target_button.setVisible(self.target_layer.count() > 1)
         self.target_button.setEnabled(self.target_layer.count() > 0)
         label = self._text('centres_target')
@@ -449,6 +482,12 @@ class ResultsMapWidget(_Q_WIDGET_BASE):
             action.setCheckable(True)
             action.setChecked(index == self.target_layer.currentIndex())
             action.triggered.connect(lambda checked=False, i=index: self.target_layer.setCurrentIndex(i))
+
+    def _select_edit_layer(self, layer):
+        if layer:
+            index = self.target_layer.findData(layer.id())
+            if index >= 0:
+                self.target_layer.setCurrentIndex(index)
 
     def _edit_mode(self, mode):
         if not self.editor or self.edit_session.busy:

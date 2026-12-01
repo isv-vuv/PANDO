@@ -294,7 +294,10 @@ class ModelPipeline:
                 "Model5_RasterNeighborhood.py",
             ),
         }
-        registration = self.script_registrar(scripts, on_log=on_log)
+        required_scripts = {script for description in self.descriptions for script in description.required_scripts}
+        registration = self.script_registrar(
+            {key: path for key, path in scripts.items() if key in required_scripts}, on_log=on_log,
+        )
         reusable_outputs = reusable_outputs or {}
 
         def _safe_remove(target: str) -> None:

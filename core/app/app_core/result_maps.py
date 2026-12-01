@@ -2,7 +2,7 @@
 from __future__ import annotations
 import logging
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Mapping, Optional, Sequence
 logger = logging.getLogger(__name__)
 
 AREA_COLORS = {
@@ -212,6 +212,10 @@ def create_qgis_project_for_layers(
     project_path: str | Path,
     layer_paths: Sequence[str | Path],
     project_name: str = "pando_results",
+    *,
+    layer_names: Mapping[str, str] | None = None,
+    points_above_zones: bool = False,
+    hidden_layer_stems: frozenset[str] = frozenset(),
 ) -> Optional[Path]:
     """Create a .qgs project file configured with the project's local CRS and an OpenStreetMap background layer."""
     project_path = Path(project_path)
@@ -239,7 +243,9 @@ def create_qgis_project_for_layers(
         return None
 
     # Sort existing layers by priority hierarchy (Points > Zones > Heatmap > Base)
-    sorted_existing_layers = sorted(existing_layers, key=layer_draw_order_key)
+    sorted_existing_layers = sorted(
+        existing_layers, key=lambda path: 35 if points_above_zones and path.stem == "zones" else layer_draw_order_key(path),
+    )
 
     qgs_dir = project_path / "processed" / "qgis_output"
     qgs_dir.mkdir(parents=True, exist_ok=True)
@@ -267,7 +273,7 @@ def create_qgis_project_for_layers(
         added_layers = []
         for lp in sorted_existing_layers:
             try:
-                layer = load_result_layer(lp)
+                layer = load_result_layer(lp, name=(layer_names or {}).get(lp.stem))
             except ValueError as exc:
                 logger.warning("Skipping invalid result layer: %s", exc)
                 continue
@@ -337,8 +343,13 @@ def create_qgis_project_for_layers(
 
         # Build Layer Tree: Result layers on TOP (Points -> Zones -> Heatmap), OSM layer at the BOTTOM
         root = project.layerTreeRoot()
+        source_boundaries = {"zone_adm2_typeno", "zone_pa_ia1_ia2", "adm0", "adm1", "adm2", "adm3"}
+        has_final_zones = any(Path(layer.source().split("|")[0]).stem == "zones" for layer in added_layers)
         for layer in added_layers:
-            root.addLayer(layer)
+            node = root.addLayer(layer)
+            stem = Path(layer.source().split("|")[0]).stem
+            if stem in hidden_layer_stems or (has_final_zones and stem in source_boundaries):
+                node.setItemVisibilityChecked(False)
         if osm_layer.isValid():
             root.addLayer(osm_layer)
 

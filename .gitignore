@@ -27,3 +27,5 @@ Git_Push.txt
 .deps_ok
 OFF
 *.gpkg.sha256
+geofabrik-index.json
+geofabrik_sizes.json

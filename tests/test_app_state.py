@@ -25,16 +25,31 @@ def step4_payload(**overrides):
 
 
 class AppStateTests(unittest.TestCase):
+    def test_centrality_review_advances_to_linktypes(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from core.app.app_qt import main_window
+
+        window = SimpleNamespace(
+            state=SimpleNamespace(project_path="project"),
+            _show_step=Mock(),
+            _show_linktypes_step=Mock(),
+        )
+        with patch.object(main_window, "CentralityReviewStepWidget") as widget:
+            main_window.UrbanActQtMainWindow._show_centrality_review_step(window)
+        widget.return_value.next_requested.connect.assert_called_once_with(window._show_linktypes_step)
+
     def test_step_progress_maps_current_step_to_percent(self):
         self.assertEqual(progress_percent_for_step(StepId.WELCOME), 0)
-        self.assertEqual(progress_percent_for_step(StepId.SEARCH), 12)
-        self.assertEqual(progress_percent_for_step(StepId.CITY_SELECTION), 12)
-        self.assertEqual(progress_percent_for_step(StepId.PROJECT_PBF), 25)
-        self.assertEqual(progress_percent_for_step(StepId.GRID_AREA), 38)
-        self.assertEqual(progress_percent_for_step(StepId.PROCESSING), 50)
-        self.assertEqual(progress_percent_for_step(StepId.LINKTYPES), 62)
-        self.assertEqual(progress_percent_for_step(StepId.VISUM), 75)
-        self.assertEqual(progress_percent_for_step(StepId.RESULTS), 88)
+        self.assertEqual(progress_percent_for_step(StepId.SEARCH), 11)
+        self.assertEqual(progress_percent_for_step(StepId.CITY_SELECTION), 11)
+        self.assertEqual(progress_percent_for_step(StepId.PROJECT_PBF), 22)
+        self.assertEqual(progress_percent_for_step(StepId.GRID_AREA), 33)
+        self.assertEqual(progress_percent_for_step(StepId.PROCESSING), 44)
+        self.assertEqual(progress_percent_for_step(StepId.LINKTYPES), 67)
+        self.assertEqual(progress_percent_for_step(StepId.CENTRALITY_REVIEW), 56)
+        self.assertEqual(progress_percent_for_step(StepId.VISUM), 78)
+        self.assertEqual(progress_percent_for_step(StepId.RESULTS), 89)
         self.assertEqual(progress_percent_for_step(StepId.REPORT), 100)
         self.assertEqual(previous_step_id(StepId.REPORT), StepId.RESULTS)
 
@@ -43,7 +58,8 @@ class AppStateTests(unittest.TestCase):
 
         self.assertEqual(previous_step_id(StepId.RESULTS), StepId.VISUM)
         self.assertEqual(previous_step_id(StepId.VISUM), StepId.LINKTYPES)
-        self.assertEqual(previous_step_id(StepId.LINKTYPES), StepId.PROCESSING)
+        self.assertEqual(previous_step_id(StepId.CENTRALITY_REVIEW), StepId.PROCESSING)
+        self.assertEqual(previous_step_id(StepId.LINKTYPES), StepId.CENTRALITY_REVIEW)
         self.assertEqual(previous_step_id(StepId.PROCESSING), StepId.GRID_AREA)
         self.assertEqual(previous_step_id(StepId.GRID_AREA), StepId.PROJECT_PBF)
         self.assertEqual(previous_step_id(state.current_step), StepId.SEARCH)

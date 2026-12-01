@@ -25,10 +25,11 @@ def geometry(blob):
 
 
 class CentralityEditor:
-    def __init__(self, root, layer):
+    def __init__(self, root, layer, *, traffic_zones=None):
         from qgis.core import QgsVectorLayer, QgsWkbTypes
         self.root = Path(root).resolve()
         self.layer = layer
+        self.traffic_zones = traffic_zones
         path = layer.source().split('|')[0]
         stem = Path(path).stem.lower()
         self.role, relative, self.sync_zone = ROLES[stem]
@@ -58,7 +59,20 @@ class CentralityEditor:
         return QgsCoordinateTransform(source_crs, target_crs, QgsProject.instance()).transform(point)
 
     def zones_at(self, point, canvas_crs):
-        from qgis.core import QgsGeometry
+        from qgis.core import QgsFeatureRequest, QgsGeometry, QgsRectangle
+        if self.traffic_zones is not None and self.link:
+            local = self.transform(point, canvas_crs, self.traffic_zones.crs())
+            geom = QgsGeometry.fromPointXY(local)
+            # A small rectangle retrieves spatial candidates, including a
+            # click directly on a shared boundary. The geometry test is exact.
+            bounds = QgsRectangle(local.x(), local.y(), local.x(), local.y())
+            bounds.grow(0.001)
+            key = self.traffic_zones.fields().lookupField('ZONENO')
+            ids = {
+                feature[key] for feature in self.traffic_zones.getFeatures(QgsFeatureRequest().setFilterRect(bounds))
+                if feature.geometry().intersects(geom)
+            }
+            return [row for row in self.zones.rows() if row[self.link[1]] in ids]
         local = self.transform(point, canvas_crs, self.zone_layer.crs())
         geom = QgsGeometry.fromPointXY(local)
         return [r for r in self.zones.rows() if geometry(r[self.zones.geometry]).intersects(geom)]
@@ -78,6 +92,12 @@ class CentralityEditor:
         return hits[0] if len(hits) == 1 else None
 
     def occupied(self, zone, excluding=None):
+        if self.link:
+            point_key, zone_key = self.link
+            return [
+                row for row in self.points.rows()
+                if row[self.points.key] != excluding and row[point_key] == zone[zone_key]
+            ]
         zones = self.zones.rows()
         result = []
         for row in self.points.rows():

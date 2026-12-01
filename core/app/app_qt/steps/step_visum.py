@@ -264,6 +264,13 @@ class VisumStepWidget(_Q_WIDGET_BASE):
     def is_running(self) -> bool:
         return bool(self._thread is not None and getattr(self._thread, "isRunning", lambda: False)())
 
+    def can_advance(self) -> bool:
+        if self.is_running() or self.selective_update:
+            return not self.is_running()
+        from core.app.app_core.centrality_review import CentralityReview
+        review = CentralityReview(self.project_path)
+        return not review.changed_models() and not review.needs_visum_import()
+
     def cancel_processing(self) -> None:
         self.stop_visum_pipeline()
 
@@ -284,7 +291,7 @@ class VisumStepWidget(_Q_WIDGET_BASE):
             self._visum_timer.timeout.connect(self._update_visum_status_timer)
 
         self._setup_ui()
-        if self.edit_session.pending():
+        if not self._apply_review_import_requirement().needs_visum_import() and self.edit_session.pending():
             self.prepare_centrality_update()
 
     def _setup_ui(self) -> None:
@@ -447,6 +454,18 @@ class VisumStepWidget(_Q_WIDGET_BASE):
             self.phase_label.setText(self.localizer.get_string("step4_label_ready", default="Bereit zum Starten"))
         if self.selective_update:
             self.prepare_centrality_update()
+        else:
+            self._apply_review_import_requirement()
+
+    def _apply_review_import_requirement(self):
+        from core.app.app_core.centrality_review import CentralityReview
+        review = CentralityReview(self.project_path)
+        if review.needs_visum_import():
+            self.step_combo.setCurrentIndex(0)
+            self.step_combo.setEnabled(False)
+            self.update_summary.setText(self.localizer.get_string('centrality_review_full_import'))
+            self.update_summary.show()
+        return review
 
     def set_project_path(self, path: str) -> None:
         self.project_path = path
@@ -456,6 +475,7 @@ class VisumStepWidget(_Q_WIDGET_BASE):
             self.prepare_centrality_update()
         else:
             self._load_persisted_log()
+            self._apply_review_import_requirement()
 
     def prepare_centrality_update(self):
         self.selective_update = True
@@ -484,6 +504,13 @@ class VisumStepWidget(_Q_WIDGET_BASE):
                 preflight(self.edit_session)
             except Exception as exc:
                 Dialogs.error(self, self.localizer.get_string('centres_error'), str(exc))
+                return
+
+        if not self.selective_update:
+            review = self._apply_review_import_requirement()
+            if review.changed_models():
+                Dialogs.warning(self, self.localizer.get_string('centrality_review_title'),
+                                self.localizer.get_string('centrality_review_required'))
                 return
 
         start_step = self.step_combo.currentIndex() + 1
@@ -565,6 +592,7 @@ class VisumStepWidget(_Q_WIDGET_BASE):
         self.start_button.setEnabled(True)
         self.stop_button.setEnabled(False)
         self.step_combo.setEnabled(True)
+        self._apply_review_import_requirement()
         if self.running_state_changed:
             self.running_state_changed.emit(False)
         self.phase_label.setText(self.localizer.get_string("step5_status_stopped", default="Status: Durch Benutzer abgebrochen"))
@@ -667,6 +695,13 @@ class VisumStepWidget(_Q_WIDGET_BASE):
         if self.selective_update:
             self.edit_session.busy = False
             self.prepare_centrality_update()
+        else:
+            from core.app.app_core.centrality_review import CentralityReview
+            review = CentralityReview(self.project_path)
+            if success and getattr(self._worker, 'start_step', None) == 1 and review.needs_visum_import():
+                review.session.complete('visum_zones', review.session.revision('assembly'))
+                self.update_summary.hide()
+            self._apply_review_import_requirement()
         if self.running_state_changed:
             self.running_state_changed.emit(False)
 

@@ -162,6 +162,7 @@ class WelcomeStepWidget(_Q_WIDGET_BASE):
             StepId.PROJECT_PBF: "step2_title",
             StepId.GRID_AREA: "step3_title",
             StepId.PROCESSING: "step4_title",
+            StepId.CENTRALITY_REVIEW: "centrality_review_title",
             StepId.LINKTYPES: "step5_linktypes_title",
             StepId.VISUM: "step5_title",
             StepId.RESULTS: "step6_title",

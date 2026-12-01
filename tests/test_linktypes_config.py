@@ -336,7 +336,7 @@ class LinkTypesQtWidgetTests(unittest.TestCase):
             widget.close()
             dlg.close()
 
-    def test_welcome_shows_8_steps_and_main_window_routes_step5_linktypes(self):
+    def test_welcome_shows_9_steps_and_main_window_routes_linktypes(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
         from core.app.app_core.workflow_state import StepId, step_number_for_id
@@ -352,17 +352,18 @@ class LinkTypesQtWidgetTests(unittest.TestCase):
 
         self.assertIs(Step5VisumWidget, VisumStepWidget)
         self.assertIs(Step6VisumWidget, VisumStepWidget)
-        self.assertEqual(step_number_for_id(StepId.LINKTYPES), 5)
-        self.assertEqual(step_number_for_id(StepId.VISUM), 6)
-        self.assertEqual(step_number_for_id(StepId.RESULTS), 7)
-        self.assertEqual(step_number_for_id(StepId.REPORT), 8)
+        self.assertEqual(step_number_for_id(StepId.LINKTYPES), 6)
+        self.assertEqual(step_number_for_id(StepId.CENTRALITY_REVIEW), 5)
+        self.assertEqual(step_number_for_id(StepId.VISUM), 7)
+        self.assertEqual(step_number_for_id(StepId.RESULTS), 8)
+        self.assertEqual(step_number_for_id(StepId.REPORT), 9)
         self.assertTrue(hasattr(Step7ResultsWidget, "refresh_results"))
         self.assertTrue(hasattr(Step8ReportWidget, "release_resources"))
 
         welcome = WelcomeStepWidget(localizer)
         label_texts = [lbl.text() for lbl in welcome.findChildren(QtWidgets.QLabel)]
-        self.assertTrue(any("Schritt 0 von 8" in txt for txt in label_texts))
-        self.assertTrue(any("8." in txt for txt in label_texts))
+        self.assertTrue(any("Schritt 0 von 9" in txt for txt in label_texts))
+        self.assertTrue(any("9." in txt for txt in label_texts))
         welcome.close()
 
         # English LinkTypesStepWidget also has zero Excel/xlsm references
@@ -388,7 +389,6 @@ class LinkTypesQtWidgetTests(unittest.TestCase):
         fake_win._show_linktypes_step.assert_called_once()
         main_window.UrbanActQtMainWindow._handle_next_requested(fake_win)
         fake_win._proceed_from_linktypes_to_visum.assert_called_once()
-
 
 if __name__ == "__main__":
     unittest.main()
