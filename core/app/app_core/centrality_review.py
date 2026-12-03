@@ -107,7 +107,7 @@ class CentralityReview:
         context = {'local_crs': manifest.get('local_crs')}
         for phase in ('osm_phase_a', 'model1', 'model2', 'model4', 'model5'):
             context.update(self.outputs(manifest, phase))
-        description = MODEL_DESCRIPTIONS[-1]
+        description = next(item for item in MODEL_DESCRIPTIONS if item.key == 'model6')
         callbacks.phase_started(description.name, 1, 2)
         update_manifest_phase(manifest, 'model6', 'running')
         save_pipeline_manifest(str(self.root), manifest)

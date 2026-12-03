@@ -15,6 +15,7 @@ RESULT_GROUPS = {
     "central_places": ("model2_ZoneClass/zone_adm2_typeno.gpkg", "model2_ZoneClass/central_place_points.gpkg"),
     "urban": ("model5_UrbanCentrality/sector_all_intensity.tif", "model5_UrbanCentrality/sector_all_points.gpkg", "model5_UrbanCentrality/zone_pa_ia1_ia2.gpkg", "model5_UrbanCentrality/zone_pa_ia1_ia2_points.gpkg"),
     "zones": ("model6_ZoneAssembler/zones.gpkg", "model6_ZoneAssembler/zone_centroids.gpkg"),
+    "importance_foot": ("importance_foot/importance_foot.gpkg",),
 }
 
 CENTRALITY_POINT_LAYERS = {
@@ -57,6 +58,23 @@ def load_result_layer(path, name=None):
         sidecar = Path(tool_root()) / "core/scripts/qgis/styles" / (style + ".qml")
     if sidecar.is_file():
         layer.loadNamedStyle(str(sidecar))
+    if path.stem == "importance_foot" and not sidecar.is_file():
+        from core.locales import localizer
+        from qgis.core import QgsRendererCategory
+
+        layer.setName(name or localizer.get_string("step6_layer_importance_foot_title"))
+        categories = [
+            QgsRendererCategory(score, QgsLineSymbol.createSimple({
+                "line_color": color, "line_width": width,
+            }), str(score))
+            for score, color, width in (
+                (0, "#9ca3af", "0.16"),
+                (1, "#e5aa3d", "0.25"),
+                (2, "#e36c35", "0.35"),
+                (3, "#a22341", "0.45"),
+            )
+        ]
+        layer.setRenderer(QgsCategorizedSymbolRenderer("Importance_Foot", categories))
     if path.stem in CENTRALITY_POINT_LAYERS:
         renderer = layer.renderer()
         if isinstance(renderer, QgsCategorizedSymbolRenderer) and renderer.classAttribute() == "TypeNo":
@@ -166,6 +184,9 @@ def layer_draw_order_key(layer_path: str | Path) -> int:
     """
     name = Path(layer_path).stem.lower()
     suffix = Path(layer_path).suffix.lower()
+
+    if name == "importance_foot":
+        return 9
 
     # 1. Model 6 (Assembled Final Zones)
     if "centroid" in name or name.startswith(("road_network_hierarchical_", "hierarchical_network_")):

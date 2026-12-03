@@ -724,6 +724,7 @@ ORDERED_PIPELINE_PHASES: tuple[str, ...] = (
     "osm_phase_c",
     "model5",
     "model6",
+    "importance_foot",
 )
 
 
@@ -1266,6 +1267,7 @@ class UrbanActPipeline:
             "model4": {},
             "model5": dict(m5_defaults),
             "model6": {},
+            "importance_foot": {},
         }
         current_runtime_models = dict(manifest["runtime"]["models"])
         reusable_outputs: dict[str, dict[str, object]] = {}
@@ -1328,7 +1330,7 @@ class UrbanActPipeline:
         def model_started(description, index: int, _total: int) -> None:
             current_model["key"] = description.key
             phase_num = index + (1 if index < 6 else 2)
-            if description.key == "model6" and run_nationwide_intensity:
+            if index > 6 and run_nationwide_intensity:
                 phase_num += 1
             callbacks.phase_started(description.name, phase_num, total_phases)
             callbacks.phase_progress(0)
@@ -1344,7 +1346,7 @@ class UrbanActPipeline:
 
         def model_reused(description, index: int, _total: int, model_context) -> None:
             phase_num = index + (1 if index < 6 else 2)
-            if description.key == "model6" and run_nationwide_intensity:
+            if index > 6 and run_nationwide_intensity:
                 phase_num += 1
             callbacks.phase_started(
                 f"{description.name} (wiederverwendet)",
@@ -1379,10 +1381,8 @@ class UrbanActPipeline:
                 next_step_desc = "OSM-Straßennetz & POIs (hierarchisches Netz, Fähren & Einrichtungen)"
             elif idx >= 0 and idx + 1 < len(MODEL_DESCRIPTIONS):
                 next_step_desc = f"{MODEL_DESCRIPTIONS[idx + 1].key} ({MODEL_DESCRIPTIONS[idx + 1].name})"
-            elif description.key == "model6":
-                next_step_desc = "Pipeline vollständig abgeschlossen"
             else:
-                next_step_desc = "Nächster Prozessschritt"
+                next_step_desc = "Exporte und Projektaufbereitung"
 
             if description.key == "model5" and run_nationwide_intensity:
                 try:
@@ -2029,9 +2029,10 @@ def post_process_exports_and_styles(
 
     # 6. Generate Master QGIS Project with local CRS and OpenStreetMap background
     try:
-        from core.app.app_qt.steps.step_results import create_qgis_project_for_layers
+        from core.app.app_core.result_maps import create_qgis_project_for_layers, result_paths
         qgis_out = Path(project_path) / "processed" / "qgis_output"
         all_layers = [
+            *result_paths(project_path, "importance_foot"),
             qgis_out / "model6_ZoneAssembler" / "zone_centroids.gpkg",
             qgis_out / "model6_ZoneAssembler" / "zones.gpkg",
             qgis_out / "model5_UrbanCentrality" / "zone_pa_ia1_ia2_points.gpkg",

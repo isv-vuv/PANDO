@@ -621,6 +621,7 @@ class ResultsStepWidget(_Q_WIDGET_BASE):
         qgis_out = base / "processed" / "qgis_output"
         nationwide = qgis_out / 'model5_NationwideIntensity'
         return [
+            *result_paths(self.project_path, "importance_foot"),
             qgis_out / "model6_ZoneAssembler" / "zone_centroids.gpkg",
             qgis_out / "model6_ZoneAssembler" / "zones.gpkg",
             nationwide / ('inner_urban_central_points_nationwide.gpkg' if (nationwide / 'inner_urban_central_points_nationwide.gpkg').exists() else 'nationwide_centrality_points.gpkg'),
@@ -870,6 +871,21 @@ class ResultsStepWidget(_Q_WIDGET_BASE):
                 parent=self.scroll_widget,
             )
         )
+
+        foot_layers = result_paths(self.project_path, "importance_foot")
+        if any(path.is_file() for path in foot_layers):
+            self.scroll_layout.addWidget(
+                ResultCardWidget(
+                    title=self.localizer.get_string("step6_layer_importance_foot_title"),
+                    description=self.localizer.get_string("step6_layer_importance_foot_desc"),
+                    layer_paths=[str(path) for path in foot_layers],
+                    folder_path=str(foot_layers[0].parent),
+                    open_qgis_callback=lambda layers: self._open_layer_group_in_qgis(layers, "importance_foot"),
+                    preview_callback=self._show_layers_in_map,
+                    show_folder=True,
+                    parent=self.scroll_widget,
+                )
+            )
 
         # =========================================================================
         # 3. Netzkategorisierung für den Kfz-Verkehr

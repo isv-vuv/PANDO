@@ -127,6 +127,7 @@ class ProcessingStepWidget(_Q_WIDGET_BASE):
         ("osm_phase_c", "step4_combo_step5_osm_net", "Schritt 5: Ab OSM-Straßennetz & POIs (hierarchisches Netz, Fähren & Einrichtungen)"),
         ("model5", "step4_combo_step6_model5", "Schritt 6: Ab Modell 5 – Innergemeindliche Zentralitäten & Intensitätsschätzung"),
         ("model6", "step4_combo_step7_model6", "Schritt 7: Ab Modell 6 – Finale Verkehrszellen zusammenführen"),
+        ("importance_foot", "step4_combo_importance_foot", "Ab Bedeutung für den Fußverkehr"),
     )
 
     _MODEL2_FIELDS = (
@@ -298,7 +299,9 @@ class ProcessingStepWidget(_Q_WIDGET_BASE):
             from core.app.app_core.project import load_pipeline_manifest, phase_can_be_reused
 
             manifest = load_pipeline_manifest(self.project_path)
-            if phase_can_be_reused(manifest, "model6"):
+            foot_phase = manifest.get("phases", {}).get("importance_foot", {})
+            completion_phase = "importance_foot" if foot_phase.get("status", "pending") != "pending" else "model6"
+            if phase_can_be_reused(manifest, completion_phase):
                 self._is_completed = True
                 return True
         except Exception:

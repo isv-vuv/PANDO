@@ -36,6 +36,7 @@ class ModelPipelineTests(unittest.TestCase):
                     context.update(
                         poi_points="/phase-c/points.gpkg",
                         poi_polygons="/phase-c/polygons.gpkg",
+                        network_modified="/phase-c/network.osm",
                     )
                 parameters, output_bindings = pipeline._parameters_for(description, context)
                 available = inspect_model_parameters(os.path.join(MODEL_DIR, description.filename))
@@ -63,7 +64,11 @@ class ModelPipelineTests(unittest.TestCase):
             self.assertIn("poly_paia1", context)
             self.assertIn("poly_study_area_paia1ia2", context)
             calls.append(("phase_c", dict(context)))
-            return {"poi_points": "/phase-c/points.gpkg", "poi_polygons": "/phase-c/polygons.gpkg"}
+            return {
+                "poi_points": "/phase-c/points.gpkg",
+                "poi_polygons": "/phase-c/polygons.gpkg",
+                "network_modified": "/phase-c/network.osm",
+            }
 
         with tempfile.TemporaryDirectory() as project:
             result = ModelPipeline(
@@ -86,6 +91,7 @@ class ModelPipelineTests(unittest.TestCase):
                 "phase_c",
                 "Model5_UrbanCentrality.model3",
                 "Model6_ZoneAssembler.model3",
+                "Importance_Foot.model3",
             ],
         )
         model5_parameters = calls[6][1]
@@ -98,6 +104,12 @@ class ModelPipelineTests(unittest.TestCase):
                 os.path.join("model6_ZoneAssembler", "zones.gpkg")
             )
         )
+        foot_parameters = calls[-1][1]
+        self.assertEqual(foot_parameters["population_raster"], result.context["pop_raster_corr"])
+        self.assertEqual(foot_parameters["kde_function_areas"], result.context["sector_all_intensity"])
+        self.assertEqual(foot_parameters["extent_study_area"], result.context["extent_study_area"])
+        self.assertEqual(foot_parameters["road_network"], "/phase-c/network.osm|layername=lines")
+        self.assertEqual(foot_parameters["importance_foot"], result.context["importance_foot"])
         self.assertTrue(registration.unregistered)
 
     def test_reusable_model_outputs_skip_runner_and_restore_context(self):

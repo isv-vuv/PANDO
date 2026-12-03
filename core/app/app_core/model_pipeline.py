@@ -19,7 +19,6 @@ from core.app.app_core.processing import (
 )
 from core.app.app_core.project import tool_root
 
-MODEL_ORDER = ("model1", "model2", "model3", "model3_4", "model4", "model5", "model6")
 QGIS_MODELS_SUBDIR = os.path.join("core", "scripts", "qgis", "models")
 QGIS_SCRIPTS_SUBDIR = os.path.join("core", "scripts", "qgis", "scripts")
 
@@ -217,7 +216,22 @@ MODEL_DESCRIPTIONS: tuple[ModelDescription, ...] = (
         ),
         ("model1", "model2", "model4", "model5"),
     ),
+    ModelDescription(
+        "importance_foot", "Bedeutung für den Fußverkehr", "Importance_Foot.model3", "importance_foot",
+        (
+            _binding("local_crs", "crs"),
+            _binding("extent_study_area", "extent_study_area"),
+            _binding("sector_all_intensity", "kde_function_areas"),
+            _binding("pop_raster_corr", "population_raster"),
+            _binding("network_modified", "road_network"),
+        ),
+        (_output("importance_foot", "importance_foot", "importance_foot.gpkg"),),
+        ("model1", "model4", "osm_phase_c", "model5", "model6"),
+    ),
 )
+
+
+MODEL_ORDER = tuple(description.key for description in MODEL_DESCRIPTIONS)
 
 
 def inspect_model_parameters(model_path: str) -> dict[str, str]:
@@ -533,6 +547,8 @@ class ModelPipeline:
                 if binding.required:
                     missing.append(binding.context_key)
                 continue
+            if binding.context_key == "network_modified" and str(value).lower().endswith((".osm", ".osm.pbf")):
+                value = f"{value}|layername=lines"
             parameters[actual] = value
         if missing:
             raise ValueError(f"{description.name}: missing required inputs: {', '.join(missing)}")
