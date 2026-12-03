@@ -76,7 +76,8 @@ class FerryWaitTests(unittest.TestCase):
             turn = root.find("./FUNCTIONS/PRTSKIMMATRIXSETTINGS/USERDEFSKIM/LINCOMB[@NETOBJECTTYPE='TURN']/LINCOMBITEM")
             self.assertEqual(turn.get('FIRSTATTRNAME'), 'PANDO_FERRY_WAIT')
             self.assertEqual(turn.get('SECONDATTRCOEFF'), '60')
-            walk = root.find(".//OPERATION[@COMMENT='Travel time Walk']/PRTSKIMMATRIXPARA")
+            comment = 'Reisezeit Fu\u00dfverkehr' if name.startswith('DE_') else 'Travel time Walk'
+            walk = root.find(f".//OPERATION[@COMMENT='{comment}']/PRTSKIMMATRIXPARA")
             self.assertIsNotNone(walk.find("SINGLESKIMMATRIXPARA[@NAME='ADDVAL2']"))
             formulas = [item.get('FORMULA') for item in root.findall('.//MATRIXFORMULAPARA')]
             self.assertTrue(any('[CODE]="AD2"' in formula and 'MIN(' in formula for formula in formulas))
