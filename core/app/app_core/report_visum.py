@@ -21,9 +21,23 @@ FIGURES = (
 FIGURE_VIEWS = (('outer', (0, 1)), ('study', (1, 2, 3)),
                 ('outer', ()), ('study', ()), ('planning', ()), ('detail', ()))
 
-ACCESSIBILITY_FIGURES = (
-    ('15_erreichbarkeit_planungsraum.png', 'Erreichbarkeitsanalyse im Planungsraum'),
-    ('16_erreichbarkeit_einflussraum.png', 'Erreichbarkeitsanalyse im Planungs- und Einflussraum'),
+ACCESSIBILITY_MODES = (
+    ('car', 'Pkw'),
+    ('put', 'Öffentlicher Verkehr (ÖV)'),
+    ('bike', 'Fahrrad'),
+    ('walk', 'Fußverkehr'),
+)
+
+ACCESSIBILITY_DESTINATIONS = (
+    (82, 'ober_mittelzentrum', 'Ober- oder Mittelzentrum'),
+    (83, 'unterzentrum', 'Unterzentrum oder höherrangiges Zentrum'),
+    (84, 'lokalzentrum', 'Klein-/Lokalzentrum oder höherrangiges Zentrum'),
+    (85, 'schule', 'Schule'),
+)
+
+ACCESSIBILITY_VIEWS = (
+    ('planning', '15_erreichbarkeit_planungsraum', 'Planungsraum'),
+    ('study', '16_erreichbarkeit_einflussraum', 'Planungs- und Einflussraum'),
 )
 
 
@@ -69,7 +83,7 @@ def report_frame(xmin, ymin, xmax, ymax, legend_space=LEGEND_SPACE):
     return left, center_y - height / 2, left + width, center_y + height / 2
 
 
-def report_graphic_parameters(source, destination, levels=(0, 1)):
+def report_graphic_parameters(source, destination, levels=(0, 1), *, accessibility_attribute=None):
     """Scale a report-only copy of the native legend; keep source GPAs intact."""
     tree = ET.parse(source)
     legend = tree.getroot().find('legendParameters')
@@ -100,6 +114,15 @@ def report_graphic_parameters(source, destination, levels=(0, 1)):
         bar = item.find('standardBar')
         if bar is not None:
             item.set('draw', str(bar.get('scaleAttrID') in enabled_matrices).lower())
+    if accessibility_attribute is not None:
+        zones = tree.getroot().find('netEditor2D/zones/display/active')
+        if zones is None:
+            raise ValueError('Die Visum-Grafikparameter enthalten keine Darstellung für aktive Bezirke.')
+        previous_attribute = zones.get('classificationAttrID', '')
+        zones.set('classificationAttrID', accessibility_attribute)
+        for label in zones.findall('.//text[@attrID]'):
+            if label.get('attrID').upper() == previous_attribute.upper():
+                label.set('attrID', accessibility_attribute)
     destination = Path(destination)
     tree.write(destination, encoding='utf-8', xml_declaration=True)
     return destination
@@ -181,6 +204,85 @@ def own_visum_lifetime(visum):
         raise
 
 
+def repair_empty_car_skim(visum):
+    """Use the existing C skim if the legacy, name-based correction read an empty matrix."""
+    import numpy as np
+
+    matrices = visum.Net.Matrices
+    accessibility = matrices.ItemByKey(600)
+    formula = accessibility.AttValue('Formula')
+    legacy_reference = 'Matrix([NAME]="tCur C")'
+    if legacy_reference not in formula:
+        return
+    all_matrices = matrices.GetAll
+    legacy = next((matrix for matrix in all_matrices if matrix.AttValue('Name') == 'tCur C'), None)
+    skim = next((matrix for matrix in all_matrices
+                 if matrix.AttValue('Code') == 'TTC' and matrix.AttValue('DSegCode') == 'C'), None)
+    if legacy is None or skim is None or legacy.AttValue('No') == skim.AttValue('No'):
+        return
+    if np.any(legacy.GetValues()) or not np.any(skim.GetValues()):
+        return
+    # Keep step 70's distance-based correction for relations without a route.
+    reference = f'Matrix([NO]={int(skim.AttValue("No"))})'
+    corrected = f'if({reference}<999990,{reference},Matrix([NAME]="DID")/30*60)'
+    accessibility.SetAttValue('Formula', formula.replace(legacy_reference, corrected))
+
+
+def export_accessibility_maps(visum, project_path, output, extents, language, progress):
+    from core.app.app_core.report_language import report_text
+
+    def tr(text):
+        return report_text(text, language)
+
+    source = resolve_accessibility_gpa(project_path, language)
+    caption_template = tr('Reisezeit zum jeweils nächsten Ziel ({destination}) im Kartenausschnitt „{area}“.')
+    modes = {mode: {'title': tr(label), 'figures': []} for mode, label in ACCESSIBILITY_MODES}
+    parameters = {
+        mode: report_graphic_parameters(
+            source, output / f'_report_accessibility_{mode}.gpax',
+            levels=(), accessibility_attribute=f'ACCESS_{mode.upper()}_T_1NXT')
+        for mode in modes
+    }
+
+    operations = {int(op.AttValue('No')): op for op in visum.Procedures.Operations.GetAll}
+    groups = (61, 80)
+    # Operation types 75 and 54 are groups and attribute formula operations.
+    if (any(number not in operations or operations[number].AttValue('OperationType') != 75
+            for number in groups)
+            or any(number not in operations or operations[number].AttValue('OperationType') != 54
+                   or operations[number].AttributeFormulaParameters.AttValue('ResultAttrName') != 'ACCESS_ISDESTINATION'
+                   for number, _, _ in ACCESSIBILITY_DESTINATIONS)):
+        raise ValueError('Die Zielschritte 82 bis 85 fehlen im Visum-Verfahrensablauf des Modells.')
+    repair_empty_car_skim(visum)
+    for number, operation in operations.items():
+        operation.SetAttValue('Active', number in groups)
+
+    for number, destination_key, destination_label in ACCESSIBILITY_DESTINATIONS:
+        destination = tr(destination_label)
+        progress(90, tr('Erreichbarkeitskarten exportieren ({destination}) …').format(destination=destination))
+        operation = operations[number]
+        operation.SetAttValue('Active', True)
+        # This sets Access_IsDestination. Formula matrices 600–603 and the
+        # MATROWMIN zone attributes derive their values from it in Visum.
+        visum.Procedures.Execute()
+        operation.SetAttValue('Active', False)
+
+        for mode, section in modes.items():
+            visum.Net.GraphicParameters.OpenXml(str(parameters[mode].resolve()))
+            views = ACCESSIBILITY_VIEWS[:1] if mode == 'walk' else ACCESSIBILITY_VIEWS
+            for extent, filename_stem, area in views:
+                filename = f'{filename_stem}_{mode}_{destination_key}.png'
+                bounds = extents[extent]
+                visum.Graphic.SetWindow(*bounds)
+                path = output / filename
+                visum.Graphic.ExportNetworkImageFile(str(path.resolve()), *bounds, 2400, 300, 100)
+                if not path.is_file() or path.stat().st_size == 0:
+                    raise RuntimeError('Visum hat keine Grafik erzeugt: ' + filename)
+                caption = caption_template.format(destination=destination, area=tr(area))
+                section['figures'].append({'path': 'pictures/maps/' + filename, 'caption': caption})
+    return list(modes.values())
+
+
 def export_visum_maps(project_path, output, data, progress):
     from core.app.app_core.report_language import report_text
     tr = lambda text: report_text(text, data.get('language', 'de'))
@@ -229,20 +331,9 @@ def export_visum_maps(project_path, output, data, progress):
             if not destination.is_file() or destination.stat().st_size == 0:
                 raise RuntimeError('Visum hat keine Grafik erzeugt: ' + filename)
             figures.append({'path': 'pictures/maps/' + filename, 'caption': tr(caption)})
-        accessibility_gpa = report_graphic_parameters(
-            resolve_accessibility_gpa(project_path, data.get('language', 'de')),
-            output / '_report_accessibility.gpax', levels=())
-        accessibility_figures = []
-        for (filename, caption), extent in zip(ACCESSIBILITY_FIGURES, ('planning', 'study')):
-            visum.Net.GraphicParameters.OpenXml(str(accessibility_gpa.resolve()))
-            bounds = extents[extent]
-            visum.Graphic.SetWindow(*bounds)
-            destination = output / filename
-            visum.Graphic.ExportNetworkImageFile(str(destination.resolve()), *bounds, 2400, 300, 100)
-            if not destination.is_file() or destination.stat().st_size == 0:
-                raise RuntimeError('Visum hat keine Grafik erzeugt: ' + filename)
-            accessibility_figures.append({'path': 'pictures/maps/' + filename, 'caption': tr(caption)})
-        return {'status': 'done', 'message': '', 'version': str(final), 'graphic_parameters': str(gpa), 'legend_scale': LEGEND_SCALE, 'legend_space': LEGEND_SPACE, 'figures': figures, 'accessibility_figures': accessibility_figures, 'detail_gpa': str(detail_gpa)}
+        accessibility_modes = export_accessibility_maps(
+            visum, project_path, output, extents, data.get('language', 'de'), progress)
+        return {'status': 'done', 'message': '', 'version': str(final), 'graphic_parameters': str(gpa), 'legend_scale': LEGEND_SCALE, 'legend_space': LEGEND_SPACE, 'figures': figures, 'accessibility_modes': accessibility_modes, 'detail_gpa': str(detail_gpa)}
     except Exception as exc:
         raise RuntimeError(f'Visum-Kartenexport fehlgeschlagen: {exc}') from exc
     finally:

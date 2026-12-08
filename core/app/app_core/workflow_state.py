@@ -59,6 +59,7 @@ class StepId(IntEnum):
     VISUM = 7
     RESULTS = 8
     REPORT = 9
+    CENTRALITY_REVIEW = 10
 
 
 ACTIVE_WORKFLOW_STEPS: tuple[StepId, ...] = (
@@ -66,6 +67,7 @@ ACTIVE_WORKFLOW_STEPS: tuple[StepId, ...] = (
     StepId.PROJECT_PBF,
     StepId.GRID_AREA,
     StepId.PROCESSING,
+    StepId.CENTRALITY_REVIEW,
     StepId.LINKTYPES,
     StepId.VISUM,
     StepId.RESULTS,

@@ -724,6 +724,7 @@ ORDERED_PIPELINE_PHASES: tuple[str, ...] = (
     "osm_phase_c",
     "model5",
     "model6",
+    "importance_foot",
 )
 
 
@@ -1041,8 +1042,10 @@ class UrbanActPipeline:
         start_from_phase: Optional[str] = None,
         run_nationwide_intensity: bool = False,
         nationwide_parameters: Optional[Mapping[str, object]] = None,
+        centrality_review=None,
     ) -> ModelPipelineResult:
         stop_event = stop_event or Event()
+        total_phases = len(MODEL_DESCRIPTIONS) + 3 + int(run_nationwide_intensity)
         paths = canonical_project_paths(self.project_path)
         manifest = load_pipeline_manifest(self.project_path)
         stored_runtime_models = dict(
@@ -1073,10 +1076,26 @@ class UrbanActPipeline:
         if "osm_phase_a" in forced_recalc_keys:
             reused_phase_a = None
         else:
-            reused_phase_a = self.reusable_phase_a_outputs()
+            reused_phase_a = (
+                centrality_review.outputs(manifest, "osm_phase_a")
+                if centrality_review is not None else self.reusable_phase_a_outputs()
+            )
 
-        prepared = prepare_project_inputs(self.project_path, self.step_data)
         project_input = Path(paths["input"])
+        if centrality_review is None:
+            prepared = prepare_project_inputs(self.project_path, self.step_data)
+        else:
+            review_model1_outputs = centrality_review.outputs(manifest, "model1")
+            model3_settings = dict(model3_parameters or {})
+            prepared = PreparedInputs(
+                manifest["local_crs"],
+                project_input / "center_point.gpkg",
+                project_input / "zone_type_selected.gpkg",
+                Path(reused_phase_a["bound_pa"]),
+                model3_settings["minimum_extent_radius_km"],
+                model3_settings["grid_size_e0_m"],
+                (project_input / "country_code.txt").read_text(encoding="utf-8").strip(),
+            )
         if pop_local:
             source = Path(pop_local)
             target = project_input / "pop_local.gpkg"
@@ -1109,11 +1128,13 @@ class UrbanActPipeline:
             }, indent=2),
             encoding="utf-8",
         )
-        pbfs = self._pbf_paths()
-        phase_a_signature = self._phase_a_signature(pbfs)
+        if centrality_review is None:
+            pbfs = self._pbf_paths()
+            phase_a_signature = self._phase_a_signature(pbfs)
+            manifest["input_pbfs"] = [pbf_metadata(path) for path in pbfs]
         manifest["local_crs"] = prepared.local_crs
-        manifest["input_pbfs"] = [pbf_metadata(path) for path in pbfs]
-        manifest["active_model_source"] = resolve_active_model_source()
+        if centrality_review is None or not manifest.get("active_model_source"):
+            manifest["active_model_source"] = resolve_active_model_source()
         manifest["runtime"]["models"] = {
             description.key: {
                 "path": str(Path(manifest["active_model_source"]) / description.filename),
@@ -1147,7 +1168,7 @@ class UrbanActPipeline:
         )
         if reused_phase_a is not None:
             phase_a = dict(reused_phase_a)
-            callbacks.phase_started("OSM-Basisdaten: Regionen, Siedlungsflächen & Orte (wiederverwendet)", 1, 9)
+            callbacks.phase_started("OSM-Basisdaten: Regionen, Siedlungsflächen & Orte (wiederverwendet)", 1, total_phases)
             callbacks.phase_progress(100)
             log("Vorhandene OSM-Basisdaten (zusammengeführtes PBF, Siedlungsflächen, Orte) werden wiederverwendet.")
         else:
@@ -1161,7 +1182,7 @@ class UrbanActPipeline:
                 },
             )
             save_pipeline_manifest(self.project_path, manifest)
-            callbacks.phase_started("OSM-Basisdaten (Regionen zusammenführen, Siedlungsflächen & Orte)", 1, 9)
+            callbacks.phase_started("OSM-Basisdaten (Regionen zusammenführen, Siedlungsflächen & Orte)", 1, total_phases)
             try:
                 phase_a = dict(
                     osm.run_phase_a(
@@ -1181,7 +1202,7 @@ class UrbanActPipeline:
 
         benchmark_step("model_input_preparation")
         effective_pop = custom_census or str(root / "core/data/ghs_pop/ghs_pop_global.tif")
-        if no_local_reference:
+        if no_local_reference and centrality_review is None:
             pop_local = create_dummy_population(
                 str(phase_a["osm_pop_0"]),
                 str(Path(paths["temp"]) / "dummy_pop_local.gpkg"),
@@ -1219,23 +1240,19 @@ class UrbanActPipeline:
             context[f"gadm_adm{level}"] = str(root / f"core/data/gadm/gadm_adm{level}.gpkg")
 
         # Pre-clip global GADM ADM layers to project spatial bounds before Model 1
-        poly_file_for_adm = phase_a.get("bound_pa")
-        benchmark_step("gadm_clipping")
-        clipped_adms = prepare_clipped_gadm_layers(
-            self.project_path,
-            poly_file_for_adm,
-            step_data=self.step_data,
-            log_fn=callbacks.log,
-        )
-        for level in range(4):
-            key = f"gadm_adm{level}"
-            if key in clipped_adms:
-                context[key] = clipped_adms[key]
+        if centrality_review is None:
+            benchmark_step("gadm_clipping")
+            context.update(prepare_clipped_gadm_layers(
+                self.project_path,
+                phase_a.get("bound_pa"),
+                step_data=self.step_data,
+                log_fn=callbacks.log,
+            ))
 
         current_model = {"key": None}
         model_parameters = {
             "model1": {
-                "pop_local": os.path.abspath(pop_local),
+                "pop_local": os.path.abspath(pop_local) if pop_local else None,
                 "pop_local_field": pop_local_field,
                 "custom_census": os.path.abspath(custom_census) if custom_census else None,
                 "no_local_reference": bool(no_local_reference),
@@ -1250,6 +1267,7 @@ class UrbanActPipeline:
             "model4": {},
             "model5": dict(m5_defaults),
             "model6": {},
+            "importance_foot": {},
         }
         current_runtime_models = dict(manifest["runtime"]["models"])
         reusable_outputs: dict[str, dict[str, object]] = {}
@@ -1261,6 +1279,12 @@ class UrbanActPipeline:
             or stored_export_net_mtime == current_export_net_mtime
         )
         for description in MODEL_DESCRIPTIONS:
+            if centrality_review is not None:
+                # The review uses the completed preparation, even if the cached
+                # PBF has since aged. Models 2 through 6 run with the saved settings.
+                if description.key == "model1":
+                    reusable_outputs["model1"] = review_model1_outputs
+                continue
             if description.key == "model5":
                 phase_c_reusable = (
                     reuse_allowed
@@ -1305,8 +1329,10 @@ class UrbanActPipeline:
 
         def model_started(description, index: int, _total: int) -> None:
             current_model["key"] = description.key
-            phase_num = index + 1 if index < 6 else index + 2
-            callbacks.phase_started(description.name, phase_num, 9)
+            phase_num = index + (1 if index < 6 else 2)
+            if index > 6 and run_nationwide_intensity:
+                phase_num += 1
+            callbacks.phase_started(description.name, phase_num, total_phases)
             callbacks.phase_progress(0)
             log(f"Starte QGIS-Schritt {index}/{len(MODEL_DESCRIPTIONS)}: {description.key} ({description.name}) ...")
             update_manifest_phase(
@@ -1319,11 +1345,13 @@ class UrbanActPipeline:
             any_model_executed["flag"] = True
 
         def model_reused(description, index: int, _total: int, model_context) -> None:
-            phase_num = index + 1 if index < 6 else index + 2
+            phase_num = index + (1 if index < 6 else 2)
+            if index > 6 and run_nationwide_intensity:
+                phase_num += 1
             callbacks.phase_started(
                 f"{description.name} (wiederverwendet)",
                 phase_num,
-                9,
+                total_phases,
             )
             callbacks.phase_progress(100)
             log(f"{description.name}: vorhandene, vollständige Outputs werden wiederverwendet.")
@@ -1333,6 +1361,10 @@ class UrbanActPipeline:
                     callbacks.output(output.context_key, str(value))
 
         def model_finished(description, _raw_outputs, model_context) -> None:
+            if centrality_review is not None:
+                centrality_review.model_finished(description, _raw_outputs, model_context)
+                if description.key == "model6":
+                    centrality_review.preserve_reviewed_centres(log, stop_event)
             benchmark_step("model_bookkeeping")
             outputs = {
                 output.context_key: model_context.get(output.context_key)
@@ -1349,14 +1381,12 @@ class UrbanActPipeline:
                 next_step_desc = "OSM-Straßennetz & POIs (hierarchisches Netz, Fähren & Einrichtungen)"
             elif idx >= 0 and idx + 1 < len(MODEL_DESCRIPTIONS):
                 next_step_desc = f"{MODEL_DESCRIPTIONS[idx + 1].key} ({MODEL_DESCRIPTIONS[idx + 1].name})"
-            elif description.key == "model6":
-                next_step_desc = "Pipeline vollständig abgeschlossen"
             else:
-                next_step_desc = "Nächster Prozessschritt"
+                next_step_desc = "Exporte und Projektaufbereitung"
 
             if description.key == "model5" and run_nationwide_intensity:
                 try:
-                    callbacks.phase_started("Modell 5 (Landesweit) – Innergemeindliche Zentralitäten", 8, 9)
+                    callbacks.phase_started("Modell 5 (Landesweit) – Innergemeindliche Zentralitäten", 9, total_phases)
                     log("Starte Modell 5 (Landesweit) – Innergemeindliche Zentralitätsschätzung ...")
                     update_manifest_phase(manifest, "nationwide_intensity", "running")
                     save_pipeline_manifest(self.project_path, manifest)
@@ -1416,7 +1446,7 @@ class UrbanActPipeline:
             if phase_c_reusable:
                 phase = (manifest.get("phases") or {}).get("osm_phase_c") or {}
                 outputs = dict(phase.get("outputs") or {})
-                callbacks.phase_started("OSM-Straßennetz & POIs (wiederverwendet)", 7, 9)
+                callbacks.phase_started("OSM-Straßennetz & POIs (wiederverwendet)", 7, total_phases)
                 callbacks.phase_progress(100)
                 log("OSM-Straßennetz & POIs (hierarchisches Netz, Fähren & Einrichtungen): vorhandene Outputs werden wiederverwendet.")
                 for key, value in outputs.items():
@@ -1428,7 +1458,7 @@ class UrbanActPipeline:
                 }
             from core.app.app_core.linktypes_config import resolve_project_master_net
 
-            callbacks.phase_started("OSM-Straßennetz & POIs (hierarchisches Netz, Fähren & Einrichtungen)", 7, 9)
+            callbacks.phase_started("OSM-Straßennetz & POIs (hierarchisches Netz, Fähren & Einrichtungen)", 7, total_phases)
             any_model_executed["flag"] = True
             update_manifest_phase(manifest, "osm_phase_c", "running")
             save_pipeline_manifest(self.project_path, manifest)
@@ -1501,10 +1531,10 @@ class UrbanActPipeline:
             and os.path.isfile(master_qgs)
         )
         if any_model_executed["flag"] or forced_recalc_keys or not exports_exist:
-            callbacks.phase_started("Exporte und Projektaufbereitung", 9, 9)
-            post_process_exports_and_styles(self.project_path, log=log)
+            callbacks.phase_started("Exporte und Projektaufbereitung", total_phases, total_phases)
+            post_process_exports_and_styles(self.project_path, log=log, require_zone_exports=centrality_review is not None)
         else:
-            callbacks.phase_started("Exporte und Projektaufbereitung (wiederverwendet)", 9, 9)
+            callbacks.phase_started("Exporte und Projektaufbereitung (wiederverwendet)", total_phases, total_phases)
             log("Exporte, Shapefiles/GeoJSON und Styles bereits aktuell – übersprungen.")
         save_pipeline_manifest(self.project_path, manifest)
         callbacks.phase_progress(100)
@@ -1717,6 +1747,7 @@ def extract_centrality_points_from_zone_gpkg(model5_dir: str, local_crs: Optiona
         return None
 
     try:
+        from math import isfinite
         import geopandas as gpd
         from shapely.geometry import Point
 
@@ -1730,7 +1761,7 @@ def extract_centrality_points_from_zone_gpkg(model5_dir: str, local_crs: Optiona
                 try:
                     val_x = row[x_col]
                     val_y = row[y_col]
-                    if val_x is not None and val_y is not None:
+                    if val_x is not None and val_y is not None and isfinite(float(val_x)) and isfinite(float(val_y)):
                         points.append(Point(float(val_x), float(val_y)))
                     else:
                         points.append(None)
@@ -1755,7 +1786,10 @@ def extract_centrality_points_from_zone_gpkg(model5_dir: str, local_crs: Optiona
     return None
 
 
-def post_process_exports_and_styles(project_path: str, *, log: Optional[Callable[[str], None]] = None) -> None:
+def post_process_exports_and_styles(
+    project_path: str, *, log: Optional[Callable[[str], None]] = None,
+    require_zone_exports: bool = False, refresh_model5_points: bool = True,
+) -> None:
     """Copy QML style files next to zones/zone_centroids, reproject zones to local_crs, and export Shapefiles for PTV Visum."""
     root = tool_root()
     styles_dir = os.path.join(root, "core", "scripts", "qgis", "styles")
@@ -1856,7 +1890,10 @@ def post_process_exports_and_styles(project_path: str, *, log: Optional[Callable
                         log(f"Warnung beim Kopieren von Model 5 Zentralitäten-Punkt-Style: {e}")
 
         # Extract discrete points for centralities from zone_pa_ia1_ia2.gpkg using XCoord/YCoord
-        extract_centrality_points_from_zone_gpkg(model5_dir, local_crs=local_crs, log=log)
+        if refresh_model5_points:
+            points = extract_centrality_points_from_zone_gpkg(model5_dir, local_crs=local_crs, log=log)
+            if require_zone_exports and not points:
+                raise RuntimeError("Could not regenerate Model 5 centrality points")
 
     # 2.b.3 Model 5 Nationwide Intensity styles
     model5_nationwide_dir = os.path.join(project_path, "processed", "qgis_output", "model5_NationwideIntensity")
@@ -1954,13 +1991,17 @@ def post_process_exports_and_styles(project_path: str, *, log: Optional[Callable
                 drop_fields=("path",),
                 int_fields=int_poi_fields,
             )
-    for zone_name in ("zones", "mainzones"):
+    for zone_name in ("zones", "mainzones", "zone_centroids") if require_zone_exports else ("zones", "mainzones"):
         gpkg_path = os.path.join(model6_dir, f"{zone_name}.gpkg")
         shp_path = os.path.join(visum_zones_dir, f"{zone_name}.shp")
         if os.path.isfile(gpkg_path):
             ok = export_vector_file_to_shapefile(gpkg_path, shp_path, target_crs=local_crs)
             if ok and log:
                 log(f"Visum-Shapefile exportiert: {shp_path}")
+        else:
+            ok = False
+        if require_zone_exports and not ok:
+            raise RuntimeError(f"Visum-Export fehlgeschlagen: {shp_path}")
 
     # 4. Export Shapefiles & RFC 7946 GeoJSON for POI Sector Points from Model 5
     visum_poi_dir = os.path.join(project_path, "processed", "visum", "shapefile", "POI")
@@ -1988,9 +2029,10 @@ def post_process_exports_and_styles(project_path: str, *, log: Optional[Callable
 
     # 6. Generate Master QGIS Project with local CRS and OpenStreetMap background
     try:
-        from core.app.app_qt.steps.step_results import create_qgis_project_for_layers
+        from core.app.app_core.result_maps import create_qgis_project_for_layers, result_paths
         qgis_out = Path(project_path) / "processed" / "qgis_output"
         all_layers = [
+            *result_paths(project_path, "importance_foot"),
             qgis_out / "model6_ZoneAssembler" / "zone_centroids.gpkg",
             qgis_out / "model6_ZoneAssembler" / "zones.gpkg",
             qgis_out / "model5_UrbanCentrality" / "zone_pa_ia1_ia2_points.gpkg",

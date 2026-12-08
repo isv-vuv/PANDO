@@ -28,3 +28,5 @@ Git_Push.txt
 OFF
 *.gpkg.sha256
 core/scripts/visum/helper_files/LINKTYPE_Visum.xlsm
+geofabrik-index.json
+geofabrik_sizes.json

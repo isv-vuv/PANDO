@@ -183,15 +183,23 @@ for dseg_code, mat_code in cfl_dseg_matrices.items():
 # ==============================================================================
 procedure_assignments = {
     # Zuweisungen für CFL-Umlegungen
+    "CFL-Umlegung für 0/1": "CFL0,CFL1",
     "CFL 0/1 assignment": "CFL0,CFL1",
+    "CFL-Umlegung für 2": "CFL2",
     "CFL 2 assignment": "CFL2",
+    "CFL-Umlegung für 3": "CFL3",
     "CFL 3 assignment": "CFL3",
+    "CFL-Umlegung für 4": "CFL4",
     "CFL 4 assignment": "CFL4",
     
     # Zuweisungen für Reisezeiten / Erreichbarkeit
+    "Reisezeit Pkw": "C",
     "Travel time Car": "C",
+    "Reisezeit Fahrrad": "B",
     "Travel time Bike": "B",
+    "Reisezeit Fußverkehr": "W",
     "Travel time Walk": "W",
+    "Reisezeit ÖV (vereinfachte Zeitschätzung, schnell)": "PUTCar",
     "Travel time PuT (simplified time estimation, fast)": "PUTCar"
 }
 

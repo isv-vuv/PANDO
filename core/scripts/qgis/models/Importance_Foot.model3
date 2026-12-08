@@ -1,0 +1,1506 @@
+<!DOCTYPE model>
+<Option type="Map">
+  <Option name="children" type="Map">
+    <Option name="gdal:polygonize_1" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="gdal:polygonize" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="640" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Polygonize (raster to vector)" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="850" type="double" />
+      <Option name="component_pos_y" value="735" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="gdal:polygonize_1" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="BAND" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="1" type="QString" />
+          </Option>
+        </Option>
+        <Option name="EIGHT_CONNECTEDNESS" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="false" type="bool" />
+          </Option>
+        </Option>
+        <Option name="EXTRA" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="FIELD" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="Importance_Foot" type="QString" />
+          </Option>
+        </Option>
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="child_id" value="gdal:rastercalculator_2" type="QString" />
+            <Option name="output_name" value="OUTPUT" type="QString" />
+            <Option name="source" value="1" type="int" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="gdal:rastercalculator_1" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="gdal:rastercalculator" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="310" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Raster calculator: Reclassify POP" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="730" type="double" />
+      <Option name="component_pos_y" value="525" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="gdal:rastercalculator_1" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="BAND_A" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="1" type="QString" />
+          </Option>
+        </Option>
+        <Option name="BAND_B" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="BAND_C" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="BAND_D" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="BAND_E" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="BAND_F" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="EXTENT_OPT" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="0" type="int" />
+          </Option>
+        </Option>
+        <Option name="EXTRA" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="" type="QString" />
+          </Option>
+        </Option>
+        <Option name="FORMULA" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="25*(1-exp(-0.00429*A))" type="QString" />
+          </Option>
+        </Option>
+        <Option name="INPUT_A" type="List">
+          <Option type="Map">
+            <Option name="child_id" value="qgis:heatmapkerneldensityestimation_1" type="QString" />
+            <Option name="output_name" value="OUTPUT" type="QString" />
+            <Option name="source" value="1" type="int" />
+          </Option>
+        </Option>
+        <Option name="INPUT_B" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="INPUT_C" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="INPUT_D" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="INPUT_E" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="INPUT_F" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="NO_DATA" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="OPTIONS" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="PROJWIN" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="RTYPE" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="5" type="int" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="gdal:rastercalculator_2" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="gdal:rastercalculator" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="580" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Raster calculator: Classify" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="850" type="double" />
+      <Option name="component_pos_y" value="675" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="gdal:rastercalculator_2" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="BAND_A" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="1" type="QString" />
+          </Option>
+        </Option>
+        <Option name="BAND_B" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="BAND_C" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="BAND_D" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="BAND_E" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="BAND_F" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="EXTENT_OPT" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="0" type="int" />
+          </Option>
+        </Option>
+        <Option name="EXTRA" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="FORMULA" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="(A&lt;=5)*0 + ((A&gt;5)*(A&lt;=20))*1 + ((A&gt;20)*(A&lt;=30))*2 + ((A&gt;30)*(A&lt;=55))*3" type="QString" />
+          </Option>
+        </Option>
+        <Option name="INPUT_A" type="List">
+          <Option type="Map">
+            <Option name="child_id" value="native:modelerrastercalc_1" type="QString" />
+            <Option name="output_name" value="OUTPUT" type="QString" />
+            <Option name="source" value="1" type="int" />
+          </Option>
+        </Option>
+        <Option name="INPUT_B" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="INPUT_C" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="INPUT_D" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="INPUT_E" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="INPUT_F" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="NO_DATA" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="OPTIONS" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="PROJWIN" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="RTYPE" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="5" type="int" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="native:clip_2" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="native:clip" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="598" type="double" />
+        <Option name="component_pos_y" value="134" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Clip Road" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="490" type="double" />
+      <Option name="component_pos_y" value="315" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="native:clip_2" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="parameter_name" value="road_network" type="QString" />
+            <Option name="source" value="0" type="int" />
+          </Option>
+        </Option>
+        <Option name="OVERLAY" type="List">
+          <Option type="Map">
+            <Option name="parameter_name" value="extent_study_area" type="QString" />
+            <Option name="source" value="0" type="int" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="native:fixgeometries_1" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="native:fixgeometries" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="880" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Fix geometries" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="490" type="double" />
+      <Option name="component_pos_y" value="375" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="native:fixgeometries_1" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="child_id" value="native:clip_2" type="QString" />
+            <Option name="output_name" value="OUTPUT" type="QString" />
+            <Option name="source" value="1" type="int" />
+          </Option>
+        </Option>
+        <Option name="METHOD" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="0" type="int" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="native:joinattributesbylocation_1" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="native:joinattributesbylocation" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="700" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Join attributes by location" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="640" type="double" />
+      <Option name="component_pos_y" value="825" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="native:joinattributesbylocation_1" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="DISCARD_NONMATCHING" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="false" type="bool" />
+          </Option>
+        </Option>
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="child_id" value="native:splitlinesbylength_1" type="QString" />
+            <Option name="output_name" value="OUTPUT" type="QString" />
+            <Option name="source" value="1" type="int" />
+          </Option>
+        </Option>
+        <Option name="JOIN" type="List">
+          <Option type="Map">
+            <Option name="child_id" value="gdal:polygonize_1" type="QString" />
+            <Option name="output_name" value="OUTPUT" type="QString" />
+            <Option name="source" value="1" type="int" />
+          </Option>
+        </Option>
+        <Option name="JOIN_FIELDS" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="StringList">
+              <Option value="Importance_Foot" type="QString" />
+            </Option>
+          </Option>
+        </Option>
+        <Option name="METHOD" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="1" type="int" />
+          </Option>
+        </Option>
+        <Option name="PREDICATE" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="List">
+              <Option value="0" type="int" />
+            </Option>
+          </Option>
+        </Option>
+        <Option name="PREFIX" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="native:modelerrastercalc_1" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="native:modelerrastercalc" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="490" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Raster calculator: Add" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="850" type="double" />
+      <Option name="component_pos_y" value="615" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="native:modelerrastercalc_1" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="CELL_SIZE" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="CRS" type="List">
+          <Option type="Map">
+            <Option name="parameter_name" value="crs" type="QString" />
+            <Option name="source" value="0" type="int" />
+          </Option>
+        </Option>
+        <Option name="EXPRESSION" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="&quot;A@1&quot; + &quot;B@1&quot;" type="QString" />
+          </Option>
+        </Option>
+        <Option name="EXTENT" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="LAYERS" type="List">
+          <Option type="Map">
+            <Option name="child_id" value="native:fillnodata_1" type="QString" />
+            <Option name="output_name" value="OUTPUT" type="QString" />
+            <Option name="source" value="1" type="int" />
+          </Option>
+          <Option type="Map">
+            <Option name="child_id" value="native:fillnodata_2" type="QString" />
+            <Option name="output_name" value="OUTPUT" type="QString" />
+            <Option name="source" value="1" type="int" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="native:refactorfields_1" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="native:refactorfields" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="880" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Refactor fields" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="640" type="double" />
+      <Option name="component_pos_y" value="885" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="native:refactorfields_1" type="QString" />
+      <Option name="outputs" type="Map">
+        <Option name="Importance_Foot" type="Map">
+          <Option name="child_id" value="native:refactorfields_1" type="QString" />
+          <Option name="color" value="" type="QString" />
+          <Option name="comment" type="Map">
+            <Option name="color" value="" type="QString" />
+            <Option name="component_description" value="" type="QString" />
+            <Option name="component_height" value="60" type="double" />
+            <Option name="component_pos_x" value="0" type="double" />
+            <Option name="component_pos_y" value="0" type="double" />
+            <Option name="component_width" value="100" type="double" />
+            <Option name="outputs_collapsed" value="true" type="bool" />
+            <Option name="parameters_collapsed" value="true" type="bool" />
+          </Option>
+          <Option name="component_description" value="Importance_Foot" type="QString" />
+          <Option name="component_height" value="30" type="double" />
+          <Option name="component_pos_x" value="640" type="double" />
+          <Option name="component_pos_y" value="945" type="double" />
+          <Option name="component_width" value="200" type="double" />
+          <Option name="default_value" type="invalid" />
+          <Option name="mandatory" value="false" type="bool" />
+          <Option name="name" value="Importance_Foot" type="QString" />
+          <Option name="output_name" value="OUTPUT" type="QString" />
+          <Option name="outputs_collapsed" value="true" type="bool" />
+          <Option name="parameters_collapsed" value="true" type="bool" />
+        </Option>
+      </Option>
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="FIELDS_MAPPING" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" type="List">
+              <Option type="Map">
+                <Option name="alias" value="" type="QString" />
+                <Option name="comment" value="" type="QString" />
+                <Option name="expression" value="attribute('NO')" type="QString" />
+                <Option name="length" value="8" type="int" />
+                <Option name="name" value="NO" type="QString" />
+                <Option name="precision" value="0" type="int" />
+                <Option name="sub_type" value="0" type="int" />
+                <Option name="type" value="2" type="int" />
+                <Option name="type_name" value="integer" type="QString" />
+              </Option>
+              <Option type="Map">
+                <Option name="alias" value="" type="QString" />
+                <Option name="comment" value="" type="QString" />
+                <Option name="expression" value="attribute('FROMNODENO')" type="QString" />
+                <Option name="length" value="7" type="int" />
+                <Option name="name" value="FROMNODENO" type="QString" />
+                <Option name="precision" value="0" type="int" />
+                <Option name="sub_type" value="0" type="int" />
+                <Option name="type" value="2" type="int" />
+                <Option name="type_name" value="integer" type="QString" />
+              </Option>
+              <Option type="Map">
+                <Option name="alias" value="" type="QString" />
+                <Option name="comment" value="" type="QString" />
+                <Option name="expression" value="attribute('TONODENO')" type="QString" />
+                <Option name="length" value="7" type="int" />
+                <Option name="name" value="TONODENO" type="QString" />
+                <Option name="precision" value="0" type="int" />
+                <Option name="sub_type" value="0" type="int" />
+                <Option name="type" value="2" type="int" />
+                <Option name="type_name" value="integer" type="QString" />
+              </Option>
+              <Option type="Map">
+                <Option name="alias" value="" type="QString" />
+                <Option name="comment" value="" type="QString" />
+                <Option name="expression" value="attribute('TYPENO')" type="QString" />
+                <Option name="length" value="3" type="int" />
+                <Option name="name" value="TYPENO" type="QString" />
+                <Option name="precision" value="0" type="int" />
+                <Option name="sub_type" value="0" type="int" />
+                <Option name="type" value="10" type="int" />
+                <Option name="type_name" value="text" type="QString" />
+              </Option>
+              <Option type="Map">
+                <Option name="alias" value="" type="QString" />
+                <Option name="comment" value="" type="QString" />
+                <Option name="expression" value="attribute('TSYSSET')" type="QString" />
+                <Option name="length" value="34" type="int" />
+                <Option name="name" value="TSYSSET" type="QString" />
+                <Option name="precision" value="0" type="int" />
+                <Option name="sub_type" value="0" type="int" />
+                <Option name="type" value="10" type="int" />
+                <Option name="type_name" value="text" type="QString" />
+              </Option>
+              <Option type="Map">
+                <Option name="alias" value="" type="QString" />
+                <Option name="comment" value="" type="QString" />
+                <Option name="expression" value="attribute('LENGTH')" type="QString" />
+                <Option name="length" value="7" type="int" />
+                <Option name="name" value="LENGTH" type="QString" />
+                <Option name="precision" value="0" type="int" />
+                <Option name="sub_type" value="0" type="int" />
+                <Option name="type" value="10" type="int" />
+                <Option name="type_name" value="text" type="QString" />
+              </Option>
+              <Option type="Map">
+                <Option name="alias" value="" type="QString" />
+                <Option name="comment" value="" type="QString" />
+                <Option name="expression" value="coalesce(attribute('NUMLANES'), to_int(map_get(hstore_to_map(attribute('other_tags')), 'lanes')))" type="QString" />
+                <Option name="length" value="1" type="int" />
+                <Option name="name" value="NUMLANES" type="QString" />
+                <Option name="precision" value="0" type="int" />
+                <Option name="sub_type" value="0" type="int" />
+                <Option name="type" value="2" type="int" />
+                <Option name="type_name" value="integer" type="QString" />
+              </Option>
+              <Option type="Map">
+                <Option name="alias" value="" type="QString" />
+                <Option name="comment" value="" type="QString" />
+                <Option name="expression" value="coalesce(attribute('OSM_FOOT~9'), map_get(hstore_to_map(attribute('other_tags')), 'foot'))" type="QString" />
+                <Option name="length" value="15" type="int" />
+                <Option name="name" value="OSM_FOOT~9" type="QString" />
+                <Option name="precision" value="0" type="int" />
+                <Option name="sub_type" value="0" type="int" />
+                <Option name="type" value="10" type="int" />
+                <Option name="type_name" value="text" type="QString" />
+              </Option>
+              <Option type="Map">
+                <Option name="alias" value="" type="QString" />
+                <Option name="comment" value="" type="QString" />
+                <Option name="expression" value="coalesce(&quot;Importance_Foot&quot;, 0)" type="QString" />
+                <Option name="length" value="0" type="int" />
+                <Option name="name" value="Importance_Foot" type="QString" />
+                <Option name="precision" value="0" type="int" />
+                <Option name="sub_type" value="0" type="int" />
+                <Option name="type" value="2" type="int" />
+                <Option name="type_name" value="integer" type="QString" />
+              </Option>
+              <Option type="Map">
+                <Option name="alias" value="" type="QString" />
+                <Option name="comment" value="" type="QString" />
+                <Option name="expression" value="to_string(attribute('osm_id'))" type="QString" />
+                <Option name="length" value="15" type="int" />
+                <Option name="name" value="osm_id" type="QString" />
+                <Option name="precision" value="0" type="int" />
+                <Option name="sub_type" value="0" type="int" />
+                <Option name="type" value="10" type="int" />
+                <Option name="type_name" value="text" type="QString" />
+              </Option>
+              <Option type="Map">
+                <Option name="alias" value="" type="QString" />
+                <Option name="comment" value="" type="QString" />
+                <Option name="expression" value="to_string(attribute('highway'))" type="QString" />
+                <Option name="length" value="15" type="int" />
+                <Option name="name" value="highway" type="QString" />
+                <Option name="precision" value="0" type="int" />
+                <Option name="sub_type" value="0" type="int" />
+                <Option name="type" value="10" type="int" />
+                <Option name="type_name" value="text" type="QString" />
+              </Option>
+            </Option>
+          </Option>
+        </Option>
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="child_id" value="native:joinattributesbylocation_1" type="QString" />
+            <Option name="output_name" value="OUTPUT" type="QString" />
+            <Option name="source" value="1" type="int" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="native:reprojectlayer_1" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="native:reprojectlayer" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="790" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Reproject layer: Local CRS for [m]" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="730" type="double" />
+      <Option name="component_pos_y" value="375" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="native:reprojectlayer_1" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="CONVERT_CURVED_GEOMETRIES" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="false" type="bool" />
+          </Option>
+        </Option>
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="child_id" value="native:pixelstopoints_1" type="QString" />
+            <Option name="output_name" value="OUTPUT" type="QString" />
+            <Option name="source" value="1" type="int" />
+          </Option>
+        </Option>
+        <Option name="OPERATION" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="" type="QString" />
+          </Option>
+        </Option>
+        <Option name="TARGET_CRS" type="List">
+          <Option type="Map">
+            <Option name="parameter_name" value="crs" type="QString" />
+            <Option name="source" value="0" type="int" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="native:splitlinesbylength_1" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="native:splitlinesbylength" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="490" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Split lines by maximum length" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="490" type="double" />
+      <Option name="component_pos_y" value="435" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="native:splitlinesbylength_1" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="1" />
+            <Option name="child_id" type="QString" value="native:reprojectlayer_2" />
+            <Option name="output_name" type="QString" value="OUTPUT" />
+          </Option>
+        </Option>
+        <Option name="LENGTH" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="100" type="double" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="qgis:heatmapkerneldensityestimation_1" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="qgis:heatmapkerneldensityestimation" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="250" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Heatmap (Kernel Density Estimation)" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="730" type="double" />
+      <Option name="component_pos_y" value="465" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="qgis:heatmapkerneldensityestimation_1" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="DECAY" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="0" type="double" />
+          </Option>
+        </Option>
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="child_id" value="native:reprojectlayer_1" type="QString" />
+            <Option name="output_name" value="OUTPUT" type="QString" />
+            <Option name="source" value="1" type="int" />
+          </Option>
+        </Option>
+        <Option name="KERNEL" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="0" type="int" />
+          </Option>
+        </Option>
+        <Option name="OUTPUT_VALUE" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="0" type="int" />
+          </Option>
+        </Option>
+        <Option name="PIXEL_SIZE" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="25" type="double" />
+          </Option>
+        </Option>
+        <Option name="RADIUS" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="150" type="double" />
+          </Option>
+        </Option>
+        <Option name="RADIUS_FIELD" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="" type="QString" />
+          </Option>
+        </Option>
+        <Option name="WEIGHT_FIELD" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="POP" type="QString" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="gdal:cliprasterbymasklayer_1" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="gdal:cliprasterbymasklayer" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="320" type="double" />
+        <Option name="component_pos_y" value="115" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Clip corrected population raster" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="230" type="double" />
+      <Option name="component_pos_y" value="240" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="gdal:cliprasterbymasklayer_1" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="0" />
+            <Option name="parameter_name" type="QString" value="population_raster" />
+          </Option>
+        </Option>
+        <Option name="MASK" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="0" />
+            <Option name="parameter_name" type="QString" value="extent_study_area" />
+          </Option>
+        </Option>
+        <Option name="KEEP_RESOLUTION" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="2" />
+            <Option name="static_value" type="bool" value="true" />
+          </Option>
+        </Option>
+        <Option name="CROP_TO_CUTLINE" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="2" />
+            <Option name="static_value" type="bool" value="true" />
+          </Option>
+        </Option>
+        <Option name="NODATA" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="2" />
+            <Option name="static_value" type="double" value="-9999" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="native:pixelstopoints_1" type="Map">
+      <Option name="active" type="bool" value="true" />
+      <Option name="alg_config" />
+      <Option name="alg_id" type="QString" value="native:pixelstopoints" />
+      <Option name="color" type="QString" value="" />
+      <Option name="comment" type="Map">
+        <Option name="color" type="QString" value="" />
+        <Option name="component_description" type="QString" value="" />
+        <Option name="component_height" type="double" value="60" />
+        <Option name="component_pos_x" type="double" value="4000" />
+        <Option name="component_pos_y" type="double" value="3455" />
+        <Option name="component_width" type="double" value="100" />
+        <Option name="outputs_collapsed" type="bool" value="true" />
+        <Option name="parameters_collapsed" type="bool" value="true" />
+      </Option>
+      <Option name="component_description" type="QString" value="Population per raster cell" />
+      <Option name="component_height" type="double" value="30" />
+      <Option name="component_pos_x" type="double" value="230" />
+      <Option name="component_pos_y" type="double" value="330" />
+      <Option name="component_width" type="double" value="200" />
+      <Option name="dependencies" />
+      <Option name="id" type="QString" value="native:pixelstopoints_1" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" type="bool" value="true" />
+      <Option name="parameters_collapsed" type="bool" value="true" />
+      <Option name="params" type="Map">
+        <Option name="FIELD_NAME" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="2" />
+            <Option name="static_value" type="QString" value="POP" />
+          </Option>
+        </Option>
+        <Option name="INPUT_RASTER" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="1" />
+            <Option name="child_id" type="QString" value="gdal:cliprasterbymasklayer_1" />
+            <Option name="output_name" type="QString" value="OUTPUT" />
+          </Option>
+        </Option>
+        <Option name="RASTER_BAND" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="2" />
+            <Option name="static_value" type="QString" value="1" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="gdal:warpreproject_1" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="gdal:warpreproject" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="320" type="double" />
+        <Option name="component_pos_y" value="115" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Align population density to study area" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="1010" type="double" />
+      <Option name="component_pos_y" value="440" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="gdal:warpreproject_1" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="1" />
+            <Option name="child_id" type="QString" value="gdal:rastercalculator_1" />
+            <Option name="output_name" type="QString" value="OUTPUT" />
+          </Option>
+        </Option>
+        <Option name="TARGET_CRS" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="0" />
+            <Option name="parameter_name" type="QString" value="crs" />
+          </Option>
+        </Option>
+        <Option name="TARGET_EXTENT_CRS" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="0" />
+            <Option name="parameter_name" type="QString" value="crs" />
+          </Option>
+        </Option>
+        <Option name="TARGET_EXTENT" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="0" />
+            <Option name="parameter_name" type="QString" value="extent_study_area" />
+          </Option>
+        </Option>
+        <Option name="TARGET_RESOLUTION" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="2" />
+            <Option name="static_value" type="double" value="25" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="native:fillnodata_1" type="Map">
+      <Option name="active" type="bool" value="true" />
+      <Option name="alg_config" />
+      <Option name="alg_id" type="QString" value="native:fillnodata" />
+      <Option name="color" type="QString" value="" />
+      <Option name="comment" type="Map">
+        <Option name="color" type="QString" value="" />
+        <Option name="component_description" type="QString" value="" />
+        <Option name="component_height" type="double" value="60" />
+        <Option name="component_pos_x" type="double" value="4873" />
+        <Option name="component_pos_y" type="double" value="2102" />
+        <Option name="component_width" type="double" value="100" />
+        <Option name="outputs_collapsed" type="bool" value="true" />
+        <Option name="parameters_collapsed" type="bool" value="true" />
+      </Option>
+      <Option name="component_description" type="QString" value="Fill missing population density with zero" />
+      <Option name="component_height" type="double" value="30" />
+      <Option name="component_pos_x" type="double" value="1010" />
+      <Option name="component_pos_y" type="double" value="525" />
+      <Option name="component_width" type="double" value="180" />
+      <Option name="dependencies" />
+      <Option name="id" type="QString" value="native:fillnodata_1" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" type="bool" value="true" />
+      <Option name="parameters_collapsed" type="bool" value="true" />
+      <Option name="params" type="Map">
+        <Option name="BAND" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="2" />
+            <Option name="static_value" type="QString" value="1" />
+          </Option>
+        </Option>
+        <Option name="CREATION_OPTIONS" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="2" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="FILL_VALUE" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="2" />
+            <Option name="static_value" type="double" value="0" />
+          </Option>
+        </Option>
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="1" />
+            <Option name="child_id" type="QString" value="gdal:warpreproject_1" />
+            <Option name="output_name" type="QString" value="OUTPUT" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="gdal:warpreproject_2" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="gdal:warpreproject" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="320" type="double" />
+        <Option name="component_pos_y" value="115" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Align facility density to study area" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="1270" type="double" />
+      <Option name="component_pos_y" value="440" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="gdal:warpreproject_2" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="0" />
+            <Option name="parameter_name" type="QString" value="kde_function_areas" />
+          </Option>
+        </Option>
+        <Option name="TARGET_CRS" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="0" />
+            <Option name="parameter_name" type="QString" value="crs" />
+          </Option>
+        </Option>
+        <Option name="TARGET_EXTENT_CRS" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="0" />
+            <Option name="parameter_name" type="QString" value="crs" />
+          </Option>
+        </Option>
+        <Option name="TARGET_EXTENT" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="0" />
+            <Option name="parameter_name" type="QString" value="extent_study_area" />
+          </Option>
+        </Option>
+        <Option name="TARGET_RESOLUTION" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="2" />
+            <Option name="static_value" type="double" value="25" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="native:fillnodata_2" type="Map">
+      <Option name="active" type="bool" value="true" />
+      <Option name="alg_config" />
+      <Option name="alg_id" type="QString" value="native:fillnodata" />
+      <Option name="color" type="QString" value="" />
+      <Option name="comment" type="Map">
+        <Option name="color" type="QString" value="" />
+        <Option name="component_description" type="QString" value="" />
+        <Option name="component_height" type="double" value="60" />
+        <Option name="component_pos_x" type="double" value="4873" />
+        <Option name="component_pos_y" type="double" value="2102" />
+        <Option name="component_width" type="double" value="100" />
+        <Option name="outputs_collapsed" type="bool" value="true" />
+        <Option name="parameters_collapsed" type="bool" value="true" />
+      </Option>
+      <Option name="component_description" type="QString" value="Fill missing facility density with zero" />
+      <Option name="component_height" type="double" value="30" />
+      <Option name="component_pos_x" type="double" value="1270" />
+      <Option name="component_pos_y" type="double" value="525" />
+      <Option name="component_width" type="double" value="180" />
+      <Option name="dependencies" />
+      <Option name="id" type="QString" value="native:fillnodata_2" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" type="bool" value="true" />
+      <Option name="parameters_collapsed" type="bool" value="true" />
+      <Option name="params" type="Map">
+        <Option name="BAND" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="2" />
+            <Option name="static_value" type="QString" value="1" />
+          </Option>
+        </Option>
+        <Option name="CREATION_OPTIONS" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="2" />
+            <Option name="static_value" type="invalid" />
+          </Option>
+        </Option>
+        <Option name="FILL_VALUE" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="2" />
+            <Option name="static_value" type="double" value="0" />
+          </Option>
+        </Option>
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="1" />
+            <Option name="child_id" type="QString" value="gdal:warpreproject_2" />
+            <Option name="output_name" type="QString" value="OUTPUT" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="native:reprojectlayer_2" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="native:reprojectlayer" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="790" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Reproject road network" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="490" type="double" />
+      <Option name="component_pos_y" value="355" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="native:reprojectlayer_2" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="CONVERT_CURVED_GEOMETRIES" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="false" type="bool" />
+          </Option>
+        </Option>
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="source" type="int" value="1" />
+            <Option name="child_id" type="QString" value="native:fixgeometries_1" />
+            <Option name="output_name" type="QString" value="OUTPUT" />
+          </Option>
+        </Option>
+        <Option name="OPERATION" type="List">
+          <Option type="Map">
+            <Option name="source" value="2" type="int" />
+            <Option name="static_value" value="" type="QString" />
+          </Option>
+        </Option>
+        <Option name="TARGET_CRS" type="List">
+          <Option type="Map">
+            <Option name="parameter_name" value="crs" type="QString" />
+            <Option name="source" value="0" type="int" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+  </Option>
+  <Option name="designerParameterValues">
+    </Option>
+  <Option name="groupBoxes" />
+  <Option name="help" />
+  <Option name="internal_version" value="Version2" type="QString" />
+  <Option name="modelVariables" />
+  <Option name="model_group" value="" type="QString" />
+  <Option name="model_name" value="Importance_Foot" type="QString" />
+  <Option name="outputGroup" value="" type="QString" />
+  <Option name="outputOrder" />
+  <Option name="parameterDefinitions" type="Map">
+    <Option name="crs" type="Map">
+      <Option name="default" value="EPSG:32651" type="QString" />
+      <Option name="defaultGui" type="invalid" />
+      <Option name="description" value="CRS" type="QString" />
+      <Option name="flags" value="0" type="int" />
+      <Option name="help" value="" type="QString" />
+      <Option name="metadata" />
+      <Option name="name" value="crs" type="QString" />
+      <Option name="parameter_type" value="crs" type="QString" />
+    </Option>
+    <Option name="extent_study_area" type="Map">
+      <Option name="data_types" type="List">
+        <Option value="2" type="int" />
+      </Option>
+      <Option name="default" type="invalid" />
+      <Option name="defaultGui" type="invalid" />
+      <Option name="description" value="Extent Study Area" type="QString" />
+      <Option name="flags" value="0" type="int" />
+      <Option name="help" value="" type="QString" />
+      <Option name="metadata" />
+      <Option name="name" value="extent_study_area" type="QString" />
+      <Option name="parameter_type" value="vector" type="QString" />
+    </Option>
+    <Option name="importance_foot" type="Map">
+      <Option name="create_by_default" value="true" type="bool" />
+      <Option name="data_type" value="-1" type="int" />
+      <Option name="default" type="invalid" />
+      <Option name="defaultGui" type="invalid" />
+      <Option name="description" value="Importance_Foot" type="QString" />
+      <Option name="flags" value="0" type="int" />
+      <Option name="help" value="" type="QString" />
+      <Option name="metadata" type="Map">
+        <Option name="_modelChildId" value="native:refactorfields_1" type="QString" />
+        <Option name="_modelChildOutputName" value="Importance_Foot" type="QString" />
+        <Option name="_modelChildProvider" value="native" type="QString" />
+      </Option>
+      <Option name="name" value="importance_foot" type="QString" />
+      <Option name="parameter_type" value="sink" type="QString" />
+      <Option name="supports_append" value="true" type="bool" />
+      <Option name="supports_non_file_outputs" value="true" type="bool" />
+    </Option>
+    <Option name="kde_function_areas" type="Map">
+      <Option name="default" type="invalid" />
+      <Option name="defaultGui" type="invalid" />
+      <Option name="description" value="KDE Function Areas" type="QString" />
+      <Option name="flags" value="0" type="int" />
+      <Option name="help" value="" type="QString" />
+      <Option name="metadata" />
+      <Option name="name" value="kde_function_areas" type="QString" />
+      <Option name="parameter_type" value="raster" type="QString" />
+    </Option>
+    <Option name="road_network" type="Map">
+      <Option name="data_types" type="List">
+        <Option value="1" type="int" />
+      </Option>
+      <Option name="default" type="invalid" />
+      <Option name="defaultGui" type="invalid" />
+      <Option name="description" value="Road network" type="QString" />
+      <Option name="flags" value="0" type="int" />
+      <Option name="help" value="" type="QString" />
+      <Option name="metadata" />
+      <Option name="name" value="road_network" type="QString" />
+      <Option name="parameter_type" value="vector" type="QString" />
+    </Option>
+    <Option name="population_raster" type="Map">
+      <Option name="default" type="invalid" />
+      <Option name="defaultGui" type="invalid" />
+      <Option name="description" value="Corrected population raster" type="QString" />
+      <Option name="flags" value="0" type="int" />
+      <Option name="help" value="" type="QString" />
+      <Option name="metadata" />
+      <Option name="name" value="population_raster" type="QString" />
+      <Option name="parameter_type" value="raster" type="QString" />
+    </Option>
+  </Option>
+  <Option name="parameterOrder" />
+  <Option name="parameters" type="Map">
+    <Option name="crs" type="Map">
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="15" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="crs" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="760" type="double" />
+      <Option name="component_pos_y" value="165" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="name" value="crs" type="QString" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+    </Option>
+    <Option name="extent_study_area" type="Map">
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="255,248,225,255,hsv:0.12719444444444444,0.11917296101319906,1,1" type="QString" />
+        <Option name="component_description" value="Bev Itensität&#10;150m bandbreite&#10;&#10;Skalierung mit GDAL RR&#10;25*(1-exp(-0.00429*A))&#10;&#10;Addieren mit POI-Intensität (vermutlich QGIS RR)&#10;&#10;Klassifizierung auf 0 bis 3 mit GDAL RR&#10;(A&lt;=5)*0 + ((A&gt;5)*(A&lt;=20))*1 + ((A&gt;20)*(A&lt;=30))*2 + ((A&gt;30)*(A&lt;=55))*3&#10;&#10;Vektorisieren&#10;&#10;Nach Position Verknüpfen mit den auf 100m Maximallänge Links" type="QString" />
+        <Option name="component_height" value="180" type="double" />
+        <Option name="component_pos_x" value="345" type="double" />
+        <Option name="component_pos_y" value="120" type="double" />
+        <Option name="component_width" value="390" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="extent_study_area" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="160" type="double" />
+      <Option name="component_pos_y" value="255" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="name" value="extent_study_area" type="QString" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+    </Option>
+    <Option name="kde_function_areas" type="Map">
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1150" type="double" />
+        <Option name="component_pos_y" value="15" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="kde_function_areas" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="970" type="double" />
+      <Option name="component_pos_y" value="255" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="name" value="kde_function_areas" type="QString" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+    </Option>
+    <Option name="population_raster" type="Map">
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="540" type="double" />
+        <Option name="component_pos_y" value="15" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="population_points" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="730" type="double" />
+      <Option name="component_pos_y" value="255" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="name" value="population_raster" type="QString" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+    </Option>
+    <Option name="road_network" type="Map">
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="320" type="double" />
+        <Option name="component_pos_y" value="15" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="road_network" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="490" type="double" />
+      <Option name="component_pos_y" value="255" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="name" value="road_network" type="QString" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+    </Option>
+  </Option>
+</Option>

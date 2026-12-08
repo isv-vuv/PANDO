@@ -45,6 +45,7 @@ DEFAULT_PIPELINE_PHASES = (
     "osm_phase_c",
     "model5",
     "model6",
+    "importance_foot",
 )
 
 PROJECT_INPUT_SUBDIRS: tuple[str, ...] = ()
@@ -57,6 +58,7 @@ PROJECT_QGIS_SUBDIRS = (
     "model4_TierAssign",
     "model5_UrbanCentrality",
     "model6_ZoneAssembler",
+    "importance_foot",
 )
 PROJECT_VISUM_SUBDIRS = (
     "att",

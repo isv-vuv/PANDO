@@ -2,7 +2,7 @@
 from __future__ import annotations
 import logging
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Mapping, Optional, Sequence
 logger = logging.getLogger(__name__)
 
 AREA_COLORS = {
@@ -15,6 +15,7 @@ RESULT_GROUPS = {
     "central_places": ("model2_ZoneClass/zone_adm2_typeno.gpkg", "model2_ZoneClass/central_place_points.gpkg"),
     "urban": ("model5_UrbanCentrality/sector_all_intensity.tif", "model5_UrbanCentrality/sector_all_points.gpkg", "model5_UrbanCentrality/zone_pa_ia1_ia2.gpkg", "model5_UrbanCentrality/zone_pa_ia1_ia2_points.gpkg"),
     "zones": ("model6_ZoneAssembler/zones.gpkg", "model6_ZoneAssembler/zone_centroids.gpkg"),
+    "importance_foot": ("importance_foot/importance_foot.gpkg",),
 }
 
 CENTRALITY_POINT_LAYERS = {
@@ -27,8 +28,17 @@ def result_paths(root, group):
     return [Path(root) / "processed/qgis_output" / name for name in RESULT_GROUPS[group]]
 
 def load_result_layer(path, name=None):
-    from qgis.core import QgsCategorizedSymbolRenderer, QgsMarkerSymbol, QgsRasterLayer, QgsVectorLayer
+    from qgis.core import QgsCategorizedSymbolRenderer, QgsLineSymbol, QgsMarkerSymbol, QgsRasterLayer, QgsSingleSymbolRenderer, QgsVectorLayer
     path = Path(path)
+    if path.name.lower().endswith((".osm", ".osm.pbf")):
+        from core.locales import localizer
+        layer = QgsVectorLayer(f"{path}|layername=lines", name or localizer.get_string("step6_layer_road_network"), "ogr")
+        if not layer.isValid():
+            raise ValueError(f"Ungültiger Kartenlayer: {path}")
+        layer.setRenderer(QgsSingleSymbolRenderer(QgsLineSymbol.createSimple({
+            "line_color": "52,70,89,255", "line_width": "0.16",
+        })))
+        return layer
     layer = (QgsRasterLayer(str(path), name or path.stem, "gdal")
              if path.suffix.lower() in (".tif", ".tiff", ".asc", ".sdat")
              else QgsVectorLayer(str(path), name or path.stem, "ogr"))
@@ -48,6 +58,23 @@ def load_result_layer(path, name=None):
         sidecar = Path(tool_root()) / "core/scripts/qgis/styles" / (style + ".qml")
     if sidecar.is_file():
         layer.loadNamedStyle(str(sidecar))
+    if path.stem == "importance_foot" and not sidecar.is_file():
+        from core.locales import localizer
+        from qgis.core import QgsRendererCategory
+
+        layer.setName(name or localizer.get_string("step6_layer_importance_foot_title"))
+        categories = [
+            QgsRendererCategory(score, QgsLineSymbol.createSimple({
+                "line_color": color, "line_width": width,
+            }), str(score))
+            for score, color, width in (
+                (0, "#9ca3af", "0.16"),
+                (1, "#e5aa3d", "0.25"),
+                (2, "#e36c35", "0.35"),
+                (3, "#a22341", "0.45"),
+            )
+        ]
+        layer.setRenderer(QgsCategorizedSymbolRenderer("Importance_Foot", categories))
     if path.stem in CENTRALITY_POINT_LAYERS:
         renderer = layer.renderer()
         if isinstance(renderer, QgsCategorizedSymbolRenderer) and renderer.classAttribute() == "TypeNo":
@@ -158,8 +185,11 @@ def layer_draw_order_key(layer_path: str | Path) -> int:
     name = Path(layer_path).stem.lower()
     suffix = Path(layer_path).suffix.lower()
 
+    if name == "importance_foot":
+        return 9
+
     # 1. Model 6 (Assembled Final Zones)
-    if "centroid" in name:
+    if "centroid" in name or name.startswith(("road_network_hierarchical_", "hierarchical_network_")):
         return 10
     if name == "zones" or name.startswith("zone_assembled") or name.startswith("06_"):
         return 11
@@ -212,6 +242,10 @@ def create_qgis_project_for_layers(
     project_path: str | Path,
     layer_paths: Sequence[str | Path],
     project_name: str = "pando_results",
+    *,
+    layer_names: Mapping[str, str] | None = None,
+    points_above_zones: bool = False,
+    hidden_layer_stems: frozenset[str] = frozenset(),
 ) -> Optional[Path]:
     """Create a .qgs project file configured with the project's local CRS and an OpenStreetMap background layer."""
     project_path = Path(project_path)
@@ -239,7 +273,9 @@ def create_qgis_project_for_layers(
         return None
 
     # Sort existing layers by priority hierarchy (Points > Zones > Heatmap > Base)
-    sorted_existing_layers = sorted(existing_layers, key=layer_draw_order_key)
+    sorted_existing_layers = sorted(
+        existing_layers, key=lambda path: 35 if points_above_zones and path.stem == "zones" else layer_draw_order_key(path),
+    )
 
     qgs_dir = project_path / "processed" / "qgis_output"
     qgs_dir.mkdir(parents=True, exist_ok=True)
@@ -267,7 +303,7 @@ def create_qgis_project_for_layers(
         added_layers = []
         for lp in sorted_existing_layers:
             try:
-                layer = load_result_layer(lp)
+                layer = load_result_layer(lp, name=(layer_names or {}).get(lp.stem))
             except ValueError as exc:
                 logger.warning("Skipping invalid result layer: %s", exc)
                 continue
@@ -337,8 +373,13 @@ def create_qgis_project_for_layers(
 
         # Build Layer Tree: Result layers on TOP (Points -> Zones -> Heatmap), OSM layer at the BOTTOM
         root = project.layerTreeRoot()
+        source_boundaries = {"zone_adm2_typeno", "zone_pa_ia1_ia2", "adm0", "adm1", "adm2", "adm3"}
+        has_final_zones = any(Path(layer.source().split("|")[0]).stem == "zones" for layer in added_layers)
         for layer in added_layers:
-            root.addLayer(layer)
+            node = root.addLayer(layer)
+            stem = Path(layer.source().split("|")[0]).stem
+            if stem in hidden_layer_stems or (has_final_zones and stem in source_boundaries):
+                node.setItemVisibilityChecked(False)
         if osm_layer.isValid():
             root.addLayer(osm_layer)
 

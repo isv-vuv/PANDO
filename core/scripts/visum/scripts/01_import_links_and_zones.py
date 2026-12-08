@@ -211,10 +211,11 @@ def prepare_geopackage_df(gdf: gpd.GeoDataFrame, is_mainzone: bool = False) -> p
 
     if df.geometry is not None:
         df["WKTSURFACE"] = df.geometry.apply(_format_geom_wkt)
-        if "XCOORD" not in df.columns or "YCOORD" not in df.columns:
+        if any(column not in df or df[column].isna().any() for column in ("XCOORD", "YCOORD")):
+            # A zone with a removed centrality still needs a Visum location.
             centroids = df.geometry.centroid
-            df["XCOORD"] = centroids.x
-            df["YCOORD"] = centroids.y
+            for column, values in (("XCOORD", centroids.x), ("YCOORD", centroids.y)):
+                df[column] = df[column].fillna(values) if column in df else values
         df = df.drop(columns=["geometry"])
 
     df.columns = [col.upper() for col in df.columns]

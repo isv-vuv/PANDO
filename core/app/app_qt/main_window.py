@@ -19,6 +19,7 @@ from core.app.app_qt.steps.step_search import SearchStepWidget
 from core.app.app_qt.steps.step_data import DataStepWidget
 from core.app.app_qt.steps.step_grid_area import GridAreaStepWidget
 from core.app.app_qt.steps.step_processing import ProcessingStepWidget
+from core.app.app_qt.steps.step_centrality_review import CentralityReviewStepWidget
 from core.app.app_qt.steps.step_linktypes import LinkTypesStepWidget
 from core.app.app_qt.steps.step_visum import VisumStepWidget
 from core.app.app_qt.steps.step_results import ResultsStepWidget
@@ -449,6 +450,8 @@ class UrbanActQtMainWindow(BaseMainWindow):
 
     def _handle_back_requested(self) -> None:
         widget = self._current_step_widget
+        if isinstance(widget, CentralityReviewStepWidget) and widget.is_running():
+            return
         if getattr(widget, 'selective_update', False) and widget.is_running():
             return
         target_step = previous_step_id(self.state.current_step)
@@ -490,6 +493,8 @@ class UrbanActQtMainWindow(BaseMainWindow):
             self._show_grid_area_step()
         elif step_id == StepId.PROCESSING:
             self._show_processing_step()
+        elif step_id == StepId.CENTRALITY_REVIEW:
+            self._show_centrality_review_step()
         elif step_id == StepId.LINKTYPES:
             self._show_linktypes_step()
         elif step_id == StepId.VISUM:
@@ -572,13 +577,22 @@ class UrbanActQtMainWindow(BaseMainWindow):
     def _show_processing_step(self) -> None:
         step4_widget = ProcessingStepWidget(localizer, self.state.payload_for_processing_step(), self)
         step4_widget.status_changed.connect(self._handle_step4_status_changed)
-        step4_widget.next_requested.connect(self._show_linktypes_step)
+        step4_widget.next_requested.connect(self._show_centrality_review_step)
         project_path = self.state.step4_data.get("project_path") or ""
         self._show_step(
             StepId.PROCESSING,
             step4_widget,
             localizer.get_string("step4_status_pbf_ready") + f" {project_path}",
         )
+
+    def _show_centrality_review_step(self) -> None:
+        project_path = self.state.project_path or self.state.step4_data.get("project_path") or ""
+        widget = CentralityReviewStepWidget(localizer, project_path, self)
+        widget.next_requested.connect(self._show_linktypes_step)
+        widget.navigation_changed.connect(
+            lambda: self._update_shell_navigation(StepId.CENTRALITY_REVIEW)
+        )
+        self._show_step(StepId.CENTRALITY_REVIEW, widget, localizer.get_string("centrality_review_title"))
 
     def _show_linktypes_step(self) -> None:
         project_path = self.state.project_path or self.state.step4_data.get("project_path") or ""
@@ -588,7 +602,7 @@ class UrbanActQtMainWindow(BaseMainWindow):
         self._show_step(
             StepId.LINKTYPES,
             step5_lt_widget,
-            localizer.get_string("step5_linktypes_title", default="Schritt 5: Streckentypen und Fährparameter")
+            localizer.get_string("step5_linktypes_title", default="Schritt 6: Streckentypen und Fährparameter")
             + (f": {project_path}" if project_path else ""),
         )
 
@@ -611,6 +625,11 @@ class UrbanActQtMainWindow(BaseMainWindow):
 
     def _show_visum_step(self, selective=False) -> None:
         project_path = self.state.project_path or self.state.step4_data.get("project_path") or ""
+        if not selective:
+            from core.app.app_core.centrality_review import CentralityReview
+            if CentralityReview(project_path).changed_models():
+                self._show_centrality_review_step()
+                return
         step5_widget = VisumStepWidget(localizer, self, project_path=project_path)
         if selective:
             step5_widget.prepare_centrality_update()
@@ -624,12 +643,17 @@ class UrbanActQtMainWindow(BaseMainWindow):
 
     def _handle_step5_running_state_changed(self, is_running: bool) -> None:
         if self._next_button is not None and self.state.current_step == StepId.VISUM:
-            self._next_button.setEnabled(not is_running)
+            self._next_button.setEnabled(not is_running and self._current_step_widget.can_advance())
         if self._back_button is not None and getattr(self._current_step_widget, 'selective_update', False):
             self._back_button.setEnabled(not is_running)
 
     def closeEvent(self, event):
         widget = self._current_step_widget
+        if isinstance(widget, CentralityReviewStepWidget) and widget.is_running():
+            event.ignore()
+            widget.cancel_processing()
+            QtCore.QTimer.singleShot(250, self.close)
+            return
         if getattr(widget, 'selective_update', False) and widget.is_running():
             event.ignore()
             widget.stop_visum_pipeline()
@@ -729,10 +753,14 @@ class UrbanActQtMainWindow(BaseMainWindow):
             self._show_report_step()
             return
         if self.state.current_step == StepId.VISUM:
-            self._show_results_step()
+            if widget.can_advance():
+                self._show_results_step()
             return
         if self.state.current_step == StepId.LINKTYPES:
             self._proceed_from_linktypes_to_visum()
+            return
+        if self.state.current_step == StepId.CENTRALITY_REVIEW:
+            widget.proceed()
             return
         if hasattr(widget, "_confirm_selection"):
             widget._confirm_selection()
@@ -912,7 +940,9 @@ class UrbanActQtMainWindow(BaseMainWindow):
 
         if self._back_button is not None:
             self._back_button.setText(localizer.get_string("button_back"))
-            self._back_button.setEnabled(previous_step_id(step_id) is not None)
+            self._back_button.setEnabled(previous_step_id(step_id) is not None and not (
+                step_id == StepId.CENTRALITY_REVIEW and self._current_step_widget.is_running()
+            ))
             self._back_button.setVisible(not is_welcome)
         if self._next_button is not None:
             self._next_button.setText(localizer.get_string("button_next"))
@@ -930,9 +960,12 @@ class UrbanActQtMainWindow(BaseMainWindow):
                 elif step_id == StepId.PROCESSING:
                     is_done = getattr(self._current_step_widget, "is_pipeline_completed", lambda: False)()
                     self._next_button.setEnabled(is_done)
+                elif step_id == StepId.CENTRALITY_REVIEW:
+                    widget = self._current_step_widget
+                    self._next_button.setText(widget.action_text())
+                    self._next_button.setEnabled(widget.map_ready and not widget.is_running())
                 elif step_id == StepId.VISUM:
-                    is_running = getattr(self._current_step_widget, "is_running", lambda: False)()
-                    self._next_button.setEnabled(not is_running)
+                    self._next_button.setEnabled(self._current_step_widget.can_advance())
                 else:
                     self._next_button.setEnabled(True)
 
@@ -961,6 +994,8 @@ class UrbanActQtMainWindow(BaseMainWindow):
             "Next",
         ]
         max_w = 0
+        if self._next_button is not None:
+            texts.append(self._next_button.text())
         for t in texts:
             try:
                 w = fm.horizontalAdvance(t) if hasattr(fm, "horizontalAdvance") else fm.width(t)

@@ -49,7 +49,7 @@ def point_blob(x, y, srs_id):
 
 
 def centrality_level(value):
-    """Model 6 stores TypeNo as text; other models use integer fields."""
+    """Accept integer TypeNo values and text from older Model 6 outputs."""
     try:
         return int(value)
     except (TypeError, ValueError):
@@ -157,9 +157,10 @@ def digest_rows(rows):
 
 
 class EditSession:
-    def __init__(self, project_path):
+    def __init__(self, project_path, *, before_visum=False):
         self.root = Path(project_path).resolve()
-        self.path = self.root / 'centrality_edits.sqlite'
+        self.before_visum = before_visum
+        self.path = self.root / ('centrality_review.sqlite' if before_visum else 'centrality_edits.sqlite')
         self.commands = []
         self.position = 0
         self.busy = False
@@ -195,7 +196,9 @@ class EditSession:
             for i, path in enumerate(paths):
                 db.execute(f'ATTACH DATABASE ? AS d{i}', (path,))
                 mode = db.execute(f'PRAGMA d{i}.journal_mode').fetchone()[0]
-                if mode.lower() != 'delete':
+                # Only a single file is modified when replaying a derived
+                # layer in isolation, so that update is also atomic in WAL.
+                if mode.lower() != 'delete' and (record_revision or len(paths) > 1):
                     raise RuntimeError(f'Close external editors before editing {path} (journal mode {mode})')
                 db.execute(f'PRAGMA d{i}.synchronous=FULL')
             db.execute('BEGIN IMMEDIATE')
@@ -241,6 +244,7 @@ class EditSession:
                 signature, tracked = self._source_revision(db, changes, paths, source)
                 tables = sorted({(c.table.path, c.table.name) for c in changes})
                 state['sources'][command.source] = {
+                    **(source or {}),
                     'baseline': baseline, 'current': signature,
                     'tables': tables, 'kind': command.kind,
                     'tracked': tracked,
@@ -301,7 +305,10 @@ class EditSession:
                 current = {col: encode(row[col]) for col in original}
             if current != original:
                 deltas.append((identity, current))
-        return digest_rows(deltas), tracked
+        checkpoint = (source or {}).get('checkpoint')
+        if checkpoint is None:
+            return digest_rows(deltas), tracked
+        return (digest_rows([checkpoint, deltas]) if deltas else checkpoint), tracked
 
     def execute(self, command):
         if not command.changes:
@@ -345,15 +352,23 @@ class EditSession:
             self._write_state(db, state)
         self.mirror_manifest()
 
-    def complete(self, product, revision):
+    def complete(self, product, revision, *, rebuilt_sources=(), clear_product=None):
         with self._db() as db:
             saved = db.execute("SELECT value FROM state WHERE key='revisions'").fetchone()
             state = json.loads(saved[0]) if saved else {'sources': {}, 'products': {}}
             state['products'][product] = {'inputs': revision}
+            if clear_product is not None:
+                state['products'].pop(clear_product, None)
+            for key in rebuilt_sources:
+                source = state['sources'].get(key)
+                if source is not None:
+                    source.update(tracked={}, checkpoint=source['current'])
             self._write_state(db, state)
         self.mirror_manifest()
 
     def mirror_manifest(self):
+        if self.before_visum:
+            return
         # The SQLite record is authoritative; a failed JSON mirror cannot undo a
         # committed edit. Readers always consult this service, including restart.
         from core.app.app_core.project import load_pipeline_manifest, save_pipeline_manifest

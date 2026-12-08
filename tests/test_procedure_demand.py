@@ -12,9 +12,11 @@ class ProcedureDemandTests(TestCase):
         folder = Path(__file__).resolve().parents[1] / 'core/scripts/visum/helper_files/pro'
         for name in ('DE_Verfahrensablauf.xml', 'EN_ProcedureSequence.xml'):
             operations = ElementTree.parse(folder / name).findall('./OPERATIONS/OPERATION')
+            comment = ('Reisezeit Fu\u00dfverkehr (korrigiert)' if name.startswith('DE_')
+                       else 'Travel time Walk corrected')
             formulas = [operation.find('MATRIXFORMULAPARA').get('FORMULA')
                         for operation in operations
-                        if operation.get('COMMENT') == 'Travel time Walk corrected']
+                        if operation.get('COMMENT') == comment]
             self.assertEqual(len(formulas), 2)
             for original, expected in ((999999, 999999), (999995, 999999), (10, 10), (100, 20)):
                 value = original
@@ -22,9 +24,11 @@ class ProcedureDemandTests(TestCase):
                     expression = formula.split(':=', 1)[1].strip()
                     expression = expression.replace('Matrix([NAME]="t0 W")', 'value')
                     expression = expression.replace('Matrix([NAME]="DID")', '1')
-                    expression = expression.replace('if ', 'choose ').replace('&', 'and')
+                    expression = expression.replace('Matrix([CODE]="AD2")', '0')
+                    expression = expression.replace('if ', 'choose ').replace('if(', 'choose(')
+                    expression = expression.replace('&', 'and')
                     value = eval(expression, {'__builtins__': {}}, {
-                        'value': value, 'choose': lambda condition, yes, no: yes if condition else no})
+                        'value': value, 'MIN': min, 'choose': lambda condition, yes, no: yes if condition else no})
                 self.assertEqual(value, expected, (name, original))
 
     def test_restores_unnamed_final_walk_assignment_in_both_templates(self):
