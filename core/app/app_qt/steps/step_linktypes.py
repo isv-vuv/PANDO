@@ -26,6 +26,7 @@ from core.app.app_qt.qt_base import (
     QtCore,
     QtGui,
     QtWidgets,
+    TABLE_VIEW_STYLE,
     app_font,
     create_step_header,
     escape_mnemonic,
@@ -254,25 +255,7 @@ _EDITOR_STYLE = """
         left: 10px;
         padding: 0 5px;
     }
-    QListWidget, QTableWidget {
-        border: 1px solid #cbd5e1;
-        border-radius: 4px;
-        background-color: #ffffff;
-        alternate-background-color: #f8fafc;
-        gridline-color: #e2e8f0;
-        selection-background-color: #dbeafe;
-        selection-color: #0f172a;
-    }
-    QHeaderView::section {
-        background-color: #f1f5f9;
-        color: #334155;
-        font-weight: bold;
-        border: none;
-        border-right: 1px solid #cbd5e1;
-        border-bottom: 1px solid #cbd5e1;
-        padding: 5px 7px;
-    }
-"""
+""" + TABLE_VIEW_STYLE
 
 
 class LinkTypesEditorWidget(_Q_WIDGET_BASE):

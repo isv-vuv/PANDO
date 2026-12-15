@@ -1,4 +1,4 @@
-"""Qt implementation of step 4: project folder and geodata setup (GADM, POP & OSM PBF)."""
+"""Qt implementation of step 2: project geodata setup (GHS-POP, OSM and GADM)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ from core.app.app_core.geofabrik import (
     clear_pbf_details_cache,
 )
 from core.app.app_core.download_files import check_global_datasets, DEFAULT_BASE_URL
+from core.app.app_core.gadm import country_package, download_country, package_layers
+from core.app.app_core.pipeline import resolve_all_iso3_country_codes
 from core.app.app_core.project import (
     DEFAULT_PBF_MAX_AGE_DAYS,
     USER_AGENT,
@@ -49,6 +51,7 @@ from core.app.app_qt.qt_base import (
     QtCore,
     QtGui,
     QtWidgets,
+    TABLE_VIEW_STYLE,
     app_font,
     create_step_header,
     escape_mnemonic,
@@ -85,23 +88,24 @@ _Q_WIDGET_BASE = QtWidgets.QWidget if QtWidgets is not None else object
 _Q_OBJECT_BASE = QtCore.QObject if QtCore is not None else object
 
 TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+PBF_RADIUS_PRESETS = (50, 150, 250, 500)
 
 
 def format_gb(size_bytes) -> str:
     """Always formats a size as XX,XX (GB value, comma decimal, no unit suffix for table cells)."""
-    if size_bytes is None:
-        return "..."
-    if size_bytes == 0:
-        return "0,00"
+    if not size_bytes or size_bytes < 0:
+        return "—"
     gb = size_bytes / (1024 ** 3)
+    if gb < 0.01:
+        return "< 0,01"
     return f"{gb:,.2f}".replace(".", "X").replace(",", ".").replace("X", ",")
 
 
 def format_gb_label(size_bytes) -> str:
     """Formats total size as 'XX,XX GB' for the footer label."""
-    if size_bytes is None:
-        return "... GB"
-    return format_gb(size_bytes) + " GB"
+    if size_bytes == 0:
+        return "0,00 GB"
+    return "—" if size_bytes is None else format_gb(size_bytes) + " GB"
 
 
 def availability_for_job(job: dict, verification, *, now=None) -> str:
@@ -407,38 +411,65 @@ class PbfSearchWorker(_Q_OBJECT_BASE):
             self.finished.emit()
 
 
+POP_DATASETS = ("ghs_pop_global.tif",)
+
+
 class PbfDownloadWorker(_Q_OBJECT_BASE):
     # (filename, file_dl, file_total, file_idx, total_files, cum_dl, cum_total)
     # Byte counts use 'object' to avoid 32-bit C++ int overflow for files > 2 GB
     progress_ready = pyqtSignal(str, object, object, int, int, object, object) if pyqtSignal is not None else None
     file_ready = pyqtSignal(str, int, int) if pyqtSignal is not None else None
+    gadm_started = pyqtSignal() if pyqtSignal is not None else None
     error_ready = pyqtSignal(str) if pyqtSignal is not None else None
     finished = pyqtSignal(bool) if pyqtSignal is not None else None
 
-    def __init__(self, jobs: list[dict], project_path: str, data_path: str):
+    def __init__(self, jobs: list[dict], project_path: str, data_path: str, gadm_root: Path, gadm_codes: list[str]):
         super().__init__()
         self.jobs = jobs
         self.project_path = project_path
         self.data_path = data_path
+        self.gadm_root = gadm_root
+        self.gadm_codes = gadm_codes
         self._stopped = False
 
     def stop(self) -> None:
         self._stopped = True
 
     def run(self) -> None:
-        try:
-            success = download_pbf_jobs(
-                self.jobs,
-                self.project_path,
-                data_path=self.data_path,
-                is_stopped=lambda: self._stopped,
-                on_progress=self.progress_ready.emit,
-                on_file_ready=self.file_ready.emit,
-            )
-            self.finished.emit(success)
-        except Exception as exc:
-            self.error_ready.emit(str(exc))
-            self.finished.emit(False)
+        errors = []
+        pbf_success = True
+        if self.jobs:
+            try:
+                pbf_success = download_pbf_jobs(
+                    self.jobs,
+                    self.project_path,
+                    data_path=self.data_path,
+                    is_stopped=lambda: self._stopped,
+                    on_progress=self.progress_ready.emit,
+                    on_file_ready=self.file_ready.emit,
+                )
+            except Exception as exc:
+                errors.append(str(exc))
+                pbf_success = False
+
+        if self.gadm_codes and not self._stopped:
+            self.gadm_started.emit()
+        for index, code in enumerate(self.gadm_codes, 1):
+            if self._stopped:
+                break
+            filename = country_package(self.gadm_root, code).name
+
+            def progress(downloaded, total, _percent):
+                self.progress_ready.emit(filename, downloaded, total, index, len(self.gadm_codes), downloaded, total)
+
+            try:
+                download_country(self.gadm_root, code, progress_callback=progress, cancel_check=lambda: self._stopped)
+                self.file_ready.emit(filename, index, len(self.gadm_codes))
+            except Exception as exc:
+                errors.append(f"{code}: {exc}")
+        if errors and not self._stopped:
+            self.error_ready.emit("\n".join(errors))
+        self.finished.emit(pbf_success and not self._stopped)
 
 
 class PbfVerifyWorker(_Q_OBJECT_BASE):
@@ -462,7 +493,7 @@ class PbfVerifyWorker(_Q_OBJECT_BASE):
 
 
 class GlobalDataDownloadWorker(_Q_OBJECT_BASE):
-    """Background worker for downloading GADM & GHS-POP global datasets."""
+    """Background worker for downloading the global GHS-POP dataset."""
 
     progress_updated = pyqtSignal(str, int) if pyqtSignal is not None else None
     # (filename, file_dl, file_total, file_idx, total_files, cum_dl, cum_total)
@@ -514,12 +545,13 @@ class GlobalDataDownloadWorker(_Q_OBJECT_BASE):
                 progress_callback=progress_cb,
                 cancel_check=lambda: self._cancelled,
                 detail_progress_callback=detail_cb,
+                filenames=POP_DATASETS,
             )
             if self.finished:
                 if self._cancelled:
                     self.finished.emit(False, localizer.get_string("step2_status_download_cancelled", default="Download abgebrochen."))
                 else:
-                    self.finished.emit(True, localizer.get_string("step2_status_global_data_downloaded", default="Alle POP & GADM Daten erfolgreich heruntergeladen."))
+                    self.finished.emit(True, localizer.get_string("step2_status_global_data_downloaded", default="GHS-POP wurde heruntergeladen."))
         except Exception as exc:
             if self.finished:
                 self.finished.emit(False, str(exc))
@@ -715,7 +747,7 @@ class DataStepWidget(_Q_WIDGET_BASE):
         controls_layout.setSpacing(12)
 
         # -------------------------------------------------------------
-        # Box 1: Globale Geodaten (POP & GADM) - Accordion (1 line collapsed)
+        # Box 1: Bevölkerungsdaten (GHS-POP) - Accordion (1 line collapsed)
         # -------------------------------------------------------------
         self.global_box = QtWidgets.QWidget(scroll_widget)
         global_box_layout = QtWidgets.QVBoxLayout(self.global_box)
@@ -844,9 +876,35 @@ class DataStepWidget(_Q_WIDGET_BASE):
 
         radius_label = QtWidgets.QLabel(self.localizer.get_string("step2_label_pbf_search_radius"), self.pbf_container)
         index_row.addWidget(radius_label)
+        self.radius_slider = QtWidgets.QSlider(qt_enum(Qt, "Horizontal", "Orientation"), self.pbf_container)
+        self.radius_slider.setRange(0, len(PBF_RADIUS_PRESETS) - 1)
+        self.radius_slider.setSingleStep(1)
+        self.radius_slider.setPageStep(1)
+        self.radius_slider.setTickInterval(1)
+        self.radius_slider.setTickPosition(qt_enum(QtWidgets.QSlider, "TicksBelow", "TickPosition"))
+        self.radius_slider.setTracking(False)
+        self.radius_slider.setValue(PBF_RADIUS_PRESETS.index(250))
+        self.radius_slider.setFixedWidth(112)
+        self.radius_slider.setToolTip(self.localizer.get_string("step2_radius_presets"))
+        self.radius_slider.setAccessibleName(self.localizer.get_string("step2_radius_presets"))
+        presets_layout = QtWidgets.QVBoxLayout()
+        presets_layout.setSpacing(0)
+        presets_layout.addWidget(self.radius_slider)
+        labels_layout = QtWidgets.QHBoxLayout()
+        for index, value in enumerate(PBF_RADIUS_PRESETS):
+            if index:
+                labels_layout.addStretch(1)
+            tick = QtWidgets.QLabel(str(value), self.pbf_container)
+            tick.setFont(app_font(8))
+            labels_layout.addWidget(tick)
+        presets_layout.addLayout(labels_layout)
+        index_row.addLayout(presets_layout)
         self.radius_edit = QtWidgets.QLineEdit("250", self.pbf_container)
         self.radius_edit.setMaximumWidth(80)
         index_row.addWidget(self.radius_edit)
+        self.radius_slider.valueChanged.connect(self._select_radius_preset)
+        self.radius_edit.textChanged.connect(self._sync_radius_slider)
+        self.radius_edit.returnPressed.connect(self.start_pbf_search)
         self.search_button = QtWidgets.QPushButton(self.localizer.get_string("button_update"), self.pbf_container)
         self.search_button.clicked.connect(lambda: self.start_pbf_search(force=True))
         index_row.addWidget(self.search_button)
@@ -893,7 +951,6 @@ class DataStepWidget(_Q_WIDGET_BASE):
                 self.localizer.get_string("step2_label_column_size"),
             ]
         )
-        self.available_tree.header().setStretchLastSection(False)
         self.available_tree.header().setSectionResizeMode(0, qt_enum(QtWidgets.QHeaderView, "Stretch", "ResizeMode"))
         self.available_tree.header().setSectionResizeMode(1, qt_enum(QtWidgets.QHeaderView, "ResizeToContents", "ResizeMode"))
         self.available_tree.itemDoubleClicked.connect(lambda _item, _column: self.add_selected_region())
@@ -924,17 +981,25 @@ class DataStepWidget(_Q_WIDGET_BASE):
         sel_label.setFont(app_font(10, qfont_bold()))
         selected_layout.addWidget(sel_label)
         self.selected_tree = QtWidgets.QTreeWidget(selected_panel)
-        self.selected_tree.setColumnCount(3)
+        self.selected_tree.setColumnCount(4)
         self.selected_tree.setHeaderLabels(
             [
                 self.localizer.get_string("step2_label_column_region"),
                 self.localizer.get_string("step2_label_column_size"),
-                self.localizer.get_string("step2_label_column_availability"),
+                self.localizer.get_string("step2_osm_availability"),
+                self.localizer.get_string("step2_gadm_availability"),
             ]
         )
+        self.selected_tree.setRootIsDecorated(False)
         self.selected_tree.header().setSectionResizeMode(0, qt_enum(QtWidgets.QHeaderView, "Stretch", "ResizeMode"))
         self.selected_tree.header().setSectionResizeMode(1, qt_enum(QtWidgets.QHeaderView, "ResizeToContents", "ResizeMode"))
         self.selected_tree.header().setSectionResizeMode(2, qt_enum(QtWidgets.QHeaderView, "ResizeToContents", "ResizeMode"))
+        self.selected_tree.header().setSectionResizeMode(3, qt_enum(QtWidgets.QHeaderView, "ResizeToContents", "ResizeMode"))
+        for tree in (self.available_tree, self.selected_tree):
+            tree.setStyleSheet(TABLE_VIEW_STYLE)
+            tree.setAlternatingRowColors(True)
+            tree.setSelectionBehavior(qt_enum(QtWidgets.QAbstractItemView, "SelectRows", "SelectionBehavior"))
+            tree.header().setStretchLastSection(False)
         selected_layout.addWidget(self.selected_tree, 1)
 
         # Total size footer: separator line + label below the tree, always visible at the bottom
@@ -961,7 +1026,7 @@ class DataStepWidget(_Q_WIDGET_BASE):
         # PBF Download Buttons Row
         pbf_button_row = QtWidgets.QHBoxLayout()
         self.download_button = QtWidgets.QPushButton(
-            self.localizer.get_string("step2_button_download", default="Herunterladen"),
+            self.localizer.get_string("step2_button_download_osm_gadm"),
             left_pbf_panel,
         )
         self.download_button.clicked.connect(self.start_download)
@@ -990,6 +1055,11 @@ class DataStepWidget(_Q_WIDGET_BASE):
         pbf_button_row.addWidget(self.check_button)
         pbf_button_row.addStretch(1)
         left_pbf_layout.addLayout(pbf_button_row)
+
+        self.gadm_download_status_label = QtWidgets.QLabel("", left_pbf_panel)
+        self.gadm_download_status_label.setWordWrap(True)
+        self.gadm_download_status_label.hide()
+        left_pbf_layout.addWidget(self.gadm_download_status_label)
 
         self.pbf_file_progress_label = QtWidgets.QLabel("", left_pbf_panel)
         self.pbf_file_progress_label.setWordWrap(True)
@@ -1043,6 +1113,7 @@ class DataStepWidget(_Q_WIDGET_BASE):
         self.next_button.hide()
 
         self.interactive_widgets = [
+            self.radius_slider,
             self.radius_edit,
             self.search_button,
             self.available_tree,
@@ -1131,6 +1202,18 @@ class DataStepWidget(_Q_WIDGET_BASE):
             self.project_label.setText(self.localizer.get_string("step2_label_project_dir_not_set"))
 
 
+
+    def _select_radius_preset(self, index: int) -> None:
+        self.radius_edit.setText(str(PBF_RADIUS_PRESETS[index]))
+        self.start_pbf_search()
+
+    def _sync_radius_slider(self, text: str) -> None:
+        try:
+            index = PBF_RADIUS_PRESETS.index(int(text))
+        except ValueError:
+            return
+        with QtCore.QSignalBlocker(self.radius_slider):
+            self.radius_slider.setValue(index)
 
     def start_pbf_search(self, force: bool = False) -> None:
         if not self.project_path:
@@ -1234,6 +1317,7 @@ class DataStepWidget(_Q_WIDGET_BASE):
             try:
                 self._download_worker.stop()
                 self._download_worker.progress_ready.disconnect()
+                self._download_worker.gadm_started.disconnect()
                 self._download_worker.file_ready.disconnect()
                 self._download_worker.error_ready.disconnect()
             except Exception:
@@ -1474,13 +1558,12 @@ class DataStepWidget(_Q_WIDGET_BASE):
         self.available_tree.clear()
         pbfs = (self.pbf_details or {}).get("pbfs", [])
 
-        def _add_node(parent_target, region_dict: dict, indent: int = 0):
-            prefix = "  " * indent
-            name = prefix + region_dict.get("name", region_dict.get("filename", ""))
+        def _add_node(parent_target, region_dict: dict):
+            name = region_dict.get("name", region_dict.get("filename", ""))
             item = QtWidgets.QTreeWidgetItem(
                 [
                     name,
-                    format_gb(region_dict.get("size_bytes", 0)),
+                    format_gb(region_dict.get("size_bytes")),
                 ]
             )
             item.setTextAlignment(1, 0x0002 | 0x0080)  # AlignRight | AlignVCenter
@@ -1490,12 +1573,12 @@ class DataStepWidget(_Q_WIDGET_BASE):
             else:
                 parent_target.addChild(item)
             for sub in region_dict.get("sub_regions", []):
-                _add_node(item, sub, indent + 1)
+                _add_node(item, sub)
             item.setExpanded(True)
             return item
 
         for pbf in pbfs:
-            _add_node(self.available_tree, pbf, 0)
+            _add_node(self.available_tree, pbf)
 
     def _refresh_selected_tree(self) -> None:
         if not isinstance(self.download_jobs, list):
@@ -1508,11 +1591,13 @@ class DataStepWidget(_Q_WIDGET_BASE):
                     job.get("name", job.get("filename", "")),
                     format_gb(job.get("size_bytes") or job.get("bytes") or 0),
                     self._availability_label_text("checking"),
+                    "",
                 ]
             )
             item.setTextAlignment(1, 0x0002 | 0x0080)  # AlignRight | AlignVCenter
             item.setData(0, qt_enum(Qt, "UserRole", "ItemDataRole"), job)
             self.selected_tree.addTopLevelItem(item)
+        self._update_selected_availability()
         self._update_total_size()
 
     def add_selected_region(self) -> None:
@@ -1556,6 +1641,34 @@ class DataStepWidget(_Q_WIDGET_BASE):
                 radius_km = 250
             self.map_preview.update_preview(self.download_jobs, radius_km)
 
+    def _gadm_country_codes(self, job: dict) -> list[str]:
+        result = resolve_all_iso3_country_codes(
+            step_data={"download_jobs": [job]},
+            geofabrik_index=self.geofabrik_index,
+            default_country="",
+        )
+        return result.split(", ") if result else []
+
+    def _gadm_selection_status(self):
+        data_root = Path(tool_root()) / "core" / "data"
+        codes, unresolved = set(), []
+        for job in self.download_jobs:
+            job_codes = self._gadm_country_codes(job)
+            codes.update(job_codes)
+            if not job_codes:
+                unresolved.append(job.get("name") or job.get("filename") or "?")
+        missing = [code for code in sorted(codes) if not package_layers(country_package(data_root, code))]
+        return data_root, missing, unresolved
+
+    def _warn_gadm_coverage(self) -> None:
+        _, missing, unresolved = self._gadm_selection_status()
+        if missing or unresolved:
+            Dialogs.warning(
+                self,
+                self.localizer.get_string("step2_gadm_warning_title"),
+                self.localizer.get_string("step2_gadm_warning", regions=", ".join(missing + unresolved)),
+            )
+
     def start_download(self) -> None:
         if not self.download_jobs:
             Dialogs.warning(
@@ -1566,7 +1679,10 @@ class DataStepWidget(_Q_WIDGET_BASE):
             return
 
         pending = pending_pbf_download_jobs(self.download_jobs, self._last_verification)
-        if not pending:
+        gadm_root, gadm_codes, unresolved = self._gadm_selection_status()
+        if not pending and not gadm_codes:
+            if unresolved:
+                self._warn_gadm_coverage()
             self.check_pbf_files(show_feedback=True, force=True)
             return
 
@@ -1581,14 +1697,23 @@ class DataStepWidget(_Q_WIDGET_BASE):
         self.pbf_file_progress_bar.start_animation()
         self.pbf_file_progress_label.setText("")
         self.pbf_overall_progress_label.setText("")
+        status_key = (
+            "step2_gadm_download_queued" if gadm_codes
+            else "step2_gadm_download_unresolved" if unresolved
+            else "step2_gadm_download_cached"
+        )
+        self.gadm_download_status_label.setText(self.localizer.get_string(status_key, countries=", ".join(gadm_codes)))
+        self.gadm_download_status_label.show()
         self._emit_status(self.localizer.get_string("step2_status_preparing_download"))
 
         self._download_thread = QtCore.QThread()
-        self._download_worker = PbfDownloadWorker(pending, self.project_path, self.data_path)
+        self._download_worker = PbfDownloadWorker(pending, self.project_path, self.data_path, gadm_root, gadm_codes)
         self._download_worker.moveToThread(self._download_thread)
         self._download_thread.started.connect(self._download_worker.run)
         self._download_worker.progress_ready.connect(self._handle_download_progress)
+        self._download_worker.gadm_started.connect(self._show_gadm_download_started)
         self._download_worker.file_ready.connect(self._handle_download_file_ready)
+        self._download_worker.error_ready.connect(self._show_download_error)
         self._download_worker.finished.connect(self._handle_download_finished)
         self._download_worker.finished.connect(self._download_thread.quit)
         self._download_worker.finished.connect(self._download_worker.deleteLater)
@@ -1603,6 +1728,14 @@ class DataStepWidget(_Q_WIDGET_BASE):
             self.pbf_file_progress_bar.stop_animation()
             self._emit_status(self.localizer.get_string("status_stopping_download", default="Breche Download ab..."))
 
+    def _show_gadm_download_started(self) -> None:
+        self._pbf_download_start_time = time.monotonic()
+        self.progress_bar.setValue(0)
+        self.pbf_file_progress_bar.setValue(0)
+        self.pbf_file_progress_label.clear()
+        self.pbf_overall_progress_label.clear()
+        self.gadm_download_status_label.setText(self.localizer.get_string("step2_gadm_download_running"))
+
     def _handle_download_progress(
         self, filename: str, file_dl: int, file_total: int,
         file_index: int, total_files: int, cum_dl: int, cum_total: int,
@@ -1616,9 +1749,23 @@ class DataStepWidget(_Q_WIDGET_BASE):
 
         file_dl_str = format_bytes(file_dl)
         file_total_str = format_bytes(file_total)
+        stage = "GADM" if filename.endswith(".gpkg") else "OSM"
         self.pbf_file_progress_label.setText(
-            f"Datei {file_index}/{total_files}: {filename}  —  {file_dl_str} / {file_total_str}"
+            self.localizer.get_string(
+                "step2_download_file_progress",
+                stage=stage, index=file_index, count=total_files, filename=filename,
+                downloaded=file_dl_str, total=file_total_str,
+            )
         )
+
+        if stage == "GADM":
+            overall_pct = int((file_index - 1 + file_pct / 100) * 100 / total_files)
+            self.progress_bar.setValue(overall_pct)
+            self.pbf_overall_progress_label.setText(
+                self.localizer.get_string("step2_gadm_package_progress", index=file_index, count=total_files)
+            )
+            self._emit_status(f"GADM · {file_index}/{total_files} · {overall_pct}%")
+            return
 
         # Overall progress
         if cum_total > 0:
@@ -1644,11 +1791,13 @@ class DataStepWidget(_Q_WIDGET_BASE):
         )
 
         self._emit_status(
-            f"Lade herunter… ({file_index}/{total_files} Dateien – {overall_pct}%) ETA: {eta_str}"
+            f"{stage} · {file_index}/{total_files} · {overall_pct}% · ETA: {eta_str}"
         )
 
     def _handle_download_file_ready(self, filename: str, file_index: int, total_files: int) -> None:
         self.pbf_file_progress_bar.setValue(100)
+        if filename.endswith(".gpkg"):
+            self._update_selected_availability()
         self._emit_status(
             self.localizer.get_string(
                 "step2_status_file_complete",
@@ -1659,6 +1808,9 @@ class DataStepWidget(_Q_WIDGET_BASE):
             )
         )
 
+    def _show_download_error(self, message: str) -> None:
+        Dialogs.warning(self, self.localizer.get_string("message_general_error_title"), message)
+
     def _handle_download_finished(self, success: bool) -> None:
         self._download_active = False
         self._pbf_download_start_time = None
@@ -1666,17 +1818,17 @@ class DataStepWidget(_Q_WIDGET_BASE):
         self.pbf_file_progress_bar.stop_animation()
         self.stop_button.hide()
         self.download_button.show()
+        self.gadm_download_status_label.hide()
+        self._update_selected_availability()
         if success:
             self.progress_bar.setValue(100)
             self.pbf_file_progress_bar.setValue(100)
             self.pbf_file_progress_label.setText("")
-            total_files = len(self.download_jobs) if (hasattr(self, "download_jobs") and self.download_jobs) else 1
+            _, gadm_missing, gadm_unresolved = self._gadm_selection_status()
             self.pbf_overall_progress_label.setText(
-                self.localizer.get_string(
-                    "step2_status_all_downloads_complete",
-                    total_files=total_files,
-                    default=f"Alle {total_files} Downloads abgeschlossen.",
-                )
+                self.localizer.get_string("step2_gadm_warning", regions=", ".join(gadm_missing + gadm_unresolved))
+                if gadm_missing or gadm_unresolved
+                else self.localizer.get_string("step2_combined_download_complete")
             )
             self.check_pbf_files(show_feedback=False, force=True)
         else:
@@ -1702,7 +1854,13 @@ class DataStepWidget(_Q_WIDGET_BASE):
         """Update the footer label below the selected_tree with the total GB value."""
         size = total_download_size(self.download_jobs)
         total_label = self.localizer.get_string("step2_label_total_size")
-        size_text = format_gb_label(size)
+        unknown = sum(not (job.get("size_bytes") or job.get("bytes")) for job in self.download_jobs)
+        if unknown:
+            size_text = self.localizer.get_string(
+                "step2_size_partial" if size else "step2_size_unavailable", size=format_gb_label(size)
+            )
+        else:
+            size_text = format_gb_label(size)
         if hasattr(self, "total_size_footer_label") and self.total_size_footer_label:
             self.total_size_footer_label.setText(total_label)
         if hasattr(self, "total_size_value_label") and self.total_size_value_label:
@@ -1716,6 +1874,8 @@ class DataStepWidget(_Q_WIDGET_BASE):
         if selected_tree is None:
             return
         footer = getattr(self, "_total_size_footer_item", None)
+        data_root = Path(tool_root()) / "core" / "data"
+        cached = {}
         for index in range(selected_tree.topLevelItemCount()):
             item = selected_tree.topLevelItem(index)
             if item is footer:
@@ -1725,6 +1885,21 @@ class DataStepWidget(_Q_WIDGET_BASE):
                 continue
             state = state_override or availability_for_job(job, self._last_verification)
             item.setText(2, self._availability_label_text(state))
+            codes = self._gadm_country_codes(job)
+            for code in codes:
+                if code not in cached:
+                    cached[code] = bool(package_layers(country_package(data_root, code)))
+            missing = [code for code in codes if not cached[code]]
+            if not codes:
+                key = "step2_gadm_availability_unknown"
+            elif not missing:
+                key = "step2_availability_offline"
+            elif len(missing) < len(codes):
+                key = "step2_gadm_availability_partial"
+            else:
+                key = "step2_availability_download"
+            item.setText(3, self.localizer.get_string(key))
+            item.setToolTip(3, ", ".join(missing or codes))
 
 
     def _availability_label_text(self, state: str) -> str:
@@ -1741,6 +1916,8 @@ class DataStepWidget(_Q_WIDGET_BASE):
         self.confirm()
 
     def confirm(self) -> None:
+        if getattr(self, "_download_active", False):
+            return
         if not self.download_jobs:
             Dialogs.warning(
                 self,
@@ -1854,6 +2031,7 @@ class DataStepWidget(_Q_WIDGET_BASE):
         )
 
     def _emit_confirmed_payload(self) -> None:
+        self._warn_gadm_coverage()
         workspace_path = self.workspace_path or os.path.dirname(self.project_path)
         data_path = self.data_path or workspace_data_dir(workspace_path)
         payload = build_step4_payload(
@@ -1913,13 +2091,13 @@ class DataStepWidget(_Q_WIDGET_BASE):
 
     def check_global_datasets_status(self, show_feedback: bool = False) -> None:
         data_root = Path(tool_root()) / "core" / "data"
-        status_dict = check_global_datasets(data_root)
+        status_dict = check_global_datasets(data_root, filenames=POP_DATASETS)
         missing = [info["filename"] for info in status_dict.values() if not info["exists"]]
 
         if not missing:
             msg = self.localizer.get_string(
                 "step2_status_global_data_all_present",
-                default="Alle 5 globalen Datensätze vorhanden (GHS-POP und GADM ADM0-3)."
+                default="GHS-POP ist vorhanden."
             )
             if self.global_status_label:
                 self.global_status_label.setText(f"Status: {msg}")
@@ -1927,16 +2105,16 @@ class DataStepWidget(_Q_WIDGET_BASE):
                 self.global_progress_bar.setValue(100)
             if self.global_toggle_btn:
                 self.global_toggle_btn.setArrowType(qt_enum(Qt, "RightArrow", "ArrowType"))
-                self.global_toggle_btn.setText(self.localizer.get_string('step2_accordion_global_full', default='Globale Daten (GHS, GADM) [5/5 vorhanden]'))
+                self.global_toggle_btn.setText(self.localizer.get_string('step2_accordion_global_full', default='Bevölkerungsdaten (GHS-POP) [vorhanden]'))
             if self.global_container:
                 self.global_container.hide()
             if self.pbf_container:
                 self.pbf_container.show()
             if self.pbf_toggle_btn:
                 self.pbf_toggle_btn.setArrowType(qt_enum(Qt, "DownArrow", "ArrowType"))
-                self.pbf_toggle_btn.setText(self.localizer.get_string('step2_accordion_osm', default='OSM-Daten'))
+                self.pbf_toggle_btn.setText(self.localizer.get_string('step2_accordion_osm', default='OSM und GADM'))
             if show_feedback:
-                Dialogs.info(self, self.localizer.get_string("step2_dialog_global_status_title", default="GHS-POP & GADM Status"), msg)
+                Dialogs.info(self, self.localizer.get_string("step2_dialog_global_status_title", default="GHS-POP-Status"), msg)
         else:
             present_count = len(status_dict) - len(missing)
             pct = int((present_count / float(len(status_dict))) * 100) if status_dict else 0
@@ -1952,11 +2130,11 @@ class DataStepWidget(_Q_WIDGET_BASE):
                 self.global_status_label.setText(f"Status: {msg}")
             if self.global_toggle_btn:
                 self.global_toggle_btn.setArrowType(qt_enum(Qt, "DownArrow", "ArrowType"))
-                self.global_toggle_btn.setText(self.localizer.get_string('step2_accordion_global_partial', present_count=present_count, default=f'Globale Daten (GHS, GADM) [{present_count}/5 vorhanden]'))
+                self.global_toggle_btn.setText(self.localizer.get_string('step2_accordion_global_partial', present_count=present_count, default='Bevölkerungsdaten (GHS-POP) [fehlt]'))
             if self.global_container:
                 self.global_container.show()
             if show_feedback:
-                Dialogs.warning(self, self.localizer.get_string("step2_dialog_global_status_title", default="GHS-POP & GADM Status"), msg)
+                Dialogs.warning(self, self.localizer.get_string("step2_dialog_global_status_title", default="GHS-POP-Status"), msg)
         self._update_next_button_state()
 
     def start_global_download(self) -> None:
@@ -1980,7 +2158,7 @@ class DataStepWidget(_Q_WIDGET_BASE):
         if self.global_overall_progress_label:
             self.global_overall_progress_label.setText("")
         if self.global_status_label:
-            self.global_status_label.setText(self.localizer.get_string("step2_status_preparing_download", default="Download von POP & GADM wird gestartet..."))
+            self.global_status_label.setText(self.localizer.get_string("step2_status_preparing_download", default="GHS-POP-Download wird gestartet..."))
 
         self._global_download_thread = QtCore.QThread()
         self._global_download_worker = GlobalDataDownloadWorker(DEFAULT_BASE_URL, data_root)
@@ -2070,11 +2248,11 @@ class DataStepWidget(_Q_WIDGET_BASE):
                     )
                 )
             if self.global_status_label:
-                self.global_status_label.setText(self.localizer.get_string("step2_status_global_complete", default="Download abgeschlossen: Alle POP & GADM Daten vorhanden."))
+                self.global_status_label.setText(self.localizer.get_string("step2_status_global_complete", default="GHS-POP ist vorhanden."))
         else:
             if self.global_status_label:
                 self.global_status_label.setText(self.localizer.get_string("step2_status_download_finished_msg", message=message, default=f"Download beendet: {message}"))
-            Dialogs.warning(self, self.localizer.get_string("step2_dialog_global_download_title", default="Download POP & GADM"), message)
+            Dialogs.warning(self, self.localizer.get_string("step2_dialog_global_download_title", default="GHS-POP herunterladen"), message)
         self.check_global_datasets_status(show_feedback=False)
 
     def stop_global_download(self) -> None:
@@ -2102,10 +2280,10 @@ class DataStepWidget(_Q_WIDGET_BASE):
         pbf_ready = bool(self._last_verification and getattr(self._last_verification, "all_found", False))
 
         data_root = Path(tool_root()) / "core" / "data"
-        status_dict = check_global_datasets(data_root)
+        status_dict = check_global_datasets(data_root, filenames=POP_DATASETS)
         global_ready = all(info["exists"] for info in status_dict.values())
 
-        ready = pbf_ready and global_ready
+        ready = pbf_ready and global_ready and not getattr(self, "_download_active", False)
         missing_key = (
             "step2_download_required_both" if not global_ready and not pbf_ready
             else "step2_download_required_global" if not global_ready
@@ -2119,7 +2297,8 @@ class DataStepWidget(_Q_WIDGET_BASE):
             "QPushButton:enabled:hover { background-color: #bbf7d0; } "
             "QPushButton:enabled:pressed { background-color: #86efac; }"
         )
-        for name, needed in (("download_button", not pbf_ready), ("global_download_button", not global_ready)):
+        _, gadm_missing, gadm_unresolved = self._gadm_selection_status()
+        for name, needed in (("download_button", not pbf_ready or bool(gadm_missing)), ("global_download_button", not global_ready)):
             button = getattr(self, name, None)
             if button is not None:
                 button.setStyleSheet(download_style if needed else "")
@@ -2134,9 +2313,10 @@ class DataStepWidget(_Q_WIDGET_BASE):
             "step2_status_footer_summary",
             global_icon=global_icon,
             pbf_icon=pbf_icon,
-            default=f"Status: [{global_icon}] POP & GADM Geodaten   |   [{pbf_icon}] OSM PBF-Dateien"
+            default=f"Status: [{global_icon}] GHS-POP   |   [{pbf_icon}] OSM PBF-Dateien"
         )
-        self._emit_status(msg)
+        gadm_icon = "✗" if gadm_missing or gadm_unresolved else "✓"
+        self._emit_status(f"{msg} | [{gadm_icon}] GADM")
 
     def check_geofabrik_index_freshness(self) -> None:
         index_path = Path(tool_root()) / "core" / "data" / "osm" / "geofabrik-index.json"

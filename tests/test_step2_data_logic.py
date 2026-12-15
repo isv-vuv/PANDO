@@ -28,6 +28,7 @@ class Step2DataLogicTests(unittest.TestCase):
         widget.project_path = "/tmp/project"
         widget.workspace_path = "/tmp"
         widget.data_path = "/tmp/data"
+        widget.geofabrik_index = {}
         widget.download_jobs = [
             {
                 "osm_id": "germany/baden-wuerttemberg",
@@ -49,6 +50,7 @@ class Step2DataLogicTests(unittest.TestCase):
                 widget.download_button = SimpleNamespace(setStyleSheet=lambda style: styles.update(pbf=style))
                 widget.global_download_button = SimpleNamespace(setStyleSheet=lambda style: styles.update(global_data=style))
                 widget._emit_status = lambda message: None
+                widget._gadm_selection_status = lambda: (None, [], [])
                 with patch("core.app.app_qt.steps.step_data.check_global_datasets", return_value={"data": {"exists": global_ready}}):
                     widget._update_next_button_state()
                 expected_hint = (
@@ -249,6 +251,7 @@ class Step2DataLogicTests(unittest.TestCase):
     def test_start_download_uses_pending_pbf_download_jobs_correctly(self):
         widget = self._widget_without_qt_init()
         widget._last_verification = SimpleNamespace(all_found=True, found_names=["baden-wuerttemberg-latest.osm.pbf"])
+        widget._gadm_selection_status = lambda: (None, [], [])
         checked = []
         widget.check_pbf_files = lambda **kwargs: checked.append(kwargs)
 
@@ -292,6 +295,30 @@ class Step2DataLogicTests(unittest.TestCase):
         # Clear cache and verify
         clear_pbf_details_cache()
         self.assertIsNone(get_cached_pbf_details(loc, 100))
+
+    def test_pbf_search_fetches_sizes_missing_from_the_index(self):
+        from core.app.app_core.geofabrik import clear_pbf_details_cache, find_pbf_details
+
+        clear_pbf_details_cache()
+        url = "https://download.geofabrik.de/test/size-example-latest.osm.pbf"
+        index = {"features": [{
+            "properties": {"id": "size-example", "name": "Example", "iso3166-1:alpha2": ["DE"], "urls": {"pbf": url}},
+            "geometry": {"type": "Polygon", "coordinates": [[[10, 47], [12, 47], [12, 49], [10, 49], [10, 47]]]},
+        }]}
+        found, updated = [], []
+        with patch("core.app.app_core.geofabrik._URL_SIZE_CACHE", {}), patch(
+            "core.app.app_core.geofabrik._fetch_pbf_size", return_value=832000000,
+        ) as fetch:
+            result = find_pbf_details(
+                {"lat": 48, "lon": 11}, 123, index, "TestAgent",
+                on_regions_found=lambda details: found.append(details["pbfs"][0]["size_bytes"]),
+                on_size_updated=lambda region, size: updated.append((region, size)),
+            )
+        clear_pbf_details_cache()
+        fetch.assert_called_once_with(url, "TestAgent")
+        self.assertEqual(found, [None])
+        self.assertEqual(updated, [("size-example", 832000000)])
+        self.assertEqual(result["pbfs"][0]["size_bytes"], 832000000)
 
 
 if __name__ == "__main__":

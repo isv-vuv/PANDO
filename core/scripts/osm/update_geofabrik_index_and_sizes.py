@@ -70,7 +70,7 @@ def crawl_geofabrik_sizes(
         try:
             resp = requests.get(url, headers=headers, timeout=timeout)
             if resp.status_code == 200:
-                return url, resp.text
+                return resp.url, resp.text
         except Exception:
             pass
         return url, None
@@ -110,7 +110,7 @@ def crawl_geofabrik_sizes(
                         if sz and sz > 0:
                             all_sizes[full_pbf_url] = sz
 
-                m_sub = re.search(r'<a\s+[^>]*href=["\']([^"\']+\.html)["\'][^>]*>', row, re.IGNORECASE)
+                m_sub = re.search(r'<a\s+[^>]*href=["\']([^"\']+(?:\.html|/))["\'][^>]*>', row, re.IGNORECASE)
                 if m_sub:
                     sub_url = urljoin(page_url, m_sub.group(1).strip())
                     if sub_url.startswith("https://download.geofabrik.de/") and sub_url not in visited_pages:

@@ -44,14 +44,14 @@ def get_dataset_target_path(filename: str, base_dir: Path) -> Path:
     return base_dir / target_name
 
 
-def check_global_datasets(data_root: Optional[Path] = None) -> dict[str, dict]:
+def check_global_datasets(data_root: Optional[Path] = None, *, filenames=FILES_TO_DOWNLOAD) -> dict[str, dict]:
     """Returns presence, path, and size for all global ADM / POP datasets."""
     if data_root is None:
         from core.app.app_core.project import tool_root
         data_root = Path(tool_root()) / "core" / "data"
 
     results = {}
-    for filename in FILES_TO_DOWNLOAD:
+    for filename in filenames:
         target_path = get_dataset_target_path(filename, data_root)
         exists = target_path.exists() and target_path.stat().st_size > 0
         size_bytes = target_path.stat().st_size if exists else 0
@@ -81,14 +81,23 @@ def download_file(
     chunk_size: int = CHUNK_SIZE,
     progress_callback: Optional[Callable[[int, int, float], None]] = None,
     cancel_check: Optional[Callable[[], bool]] = None,
+    *,
+    validate: Optional[Callable[[Path], bool]] = None,
 ) -> None:
     """Downloads a file in chunks using atomic write pattern (.tmp extension)."""
     target_path.parent.mkdir(parents=True, exist_ok=True)
-    temp_path = target_path.with_suffix(target_path.suffix + ".tmp")
+    from tempfile import NamedTemporaryFile
+
+    temp_path = None
     req = Request(source_url, headers={"User-Agent": "PANDO V1.0 (Urban-Act Tool)"})
 
     try:
-        with urlopen(req) as response, open(temp_path, "wb") as out_file:
+        if cancel_check and cancel_check():
+            raise InterruptedError("Download cancelled by user.")
+        with urlopen(req, timeout=60) as response, NamedTemporaryFile(
+            dir=target_path.parent, prefix=f".{target_path.name}.", suffix=".tmp", delete=False
+        ) as out_file:
+            temp_path = Path(out_file.name)
             total_size = int(response.headers.get("Content-Length", 0))
             downloaded = 0
             mb_total = total_size / (1024 * 1024)
@@ -106,17 +115,20 @@ def download_file(
                 if progress_callback:
                     progress_callback(downloaded, total_size, percent)
 
-        # Atomic replacement upon successful completion
+        if total_size and downloaded != total_size:
+            raise OSError("Incomplete download")
+        if validate is not None and not validate(temp_path):
+            raise OSError("Invalid downloaded file")
+        if cancel_check and cancel_check():
+            raise InterruptedError("Download cancelled by user.")
         temp_path.replace(target_path)
         logging.info(f"Successfully downloaded: {target_path.name}")
 
     except (HTTPError, URLError, OSError, InterruptedError) as err:
-        if temp_path.exists():
-            try:
-                temp_path.unlink()
-            except Exception:
-                pass
         raise RuntimeError(f"Failed to download {source_url}: {err}") from err
+    finally:
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
 
 
 def _head_file_size(url: str) -> int:
@@ -135,6 +147,8 @@ def process_downloads(
     progress_callback: Optional[Callable[[str, int, int, float], None]] = None,
     cancel_check: Optional[Callable[[], bool]] = None,
     detail_progress_callback: Optional[Callable] = None,
+    *,
+    filenames=FILES_TO_DOWNLOAD,
 ) -> None:
     """Orchestrates validation, hashing, and download execution for global datasets.
 
@@ -150,12 +164,12 @@ def process_downloads(
     if not base_url.endswith("/"):
         base_url += "/"
 
-    total_files = len(FILES_TO_DOWNLOAD)
+    total_files = len(filenames)
 
     # --- Pre-flight: determine which files need downloading and their sizes ---
     file_sizes: dict[str, int] = {}
     skip_set: set[str] = set()
-    for filename in FILES_TO_DOWNLOAD:
+    for filename in filenames:
         if cancel_check and cancel_check():
             return
         target_file = get_dataset_target_path(filename, output_dir)
@@ -180,7 +194,7 @@ def process_downloads(
     cumulative_total = sum(file_sizes.values())
     cumulative_downloaded = sum(file_sizes[fn] for fn in skip_set)
 
-    for file_index, filename in enumerate(FILES_TO_DOWNLOAD, start=1):
+    for file_index, filename in enumerate(filenames, start=1):
         if cancel_check and cancel_check():
             logging.info("Download process cancelled.")
             break

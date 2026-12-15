@@ -124,10 +124,6 @@ def pipeline_readiness(
     if not isinstance(selected, Mapping) or not selected.get("PA"):
         missing.append("Mindestens eine PA-Zelle ist erforderlich")
     resources = {
-        "GADM ADM0": base / "core/data/gadm/gadm_adm0.gpkg",
-        "GADM ADM1": base / "core/data/gadm/gadm_adm1.gpkg",
-        "GADM ADM2": base / "core/data/gadm/gadm_adm2.gpkg",
-        "GADM ADM3": base / "core/data/gadm/gadm_adm3.gpkg",
         "GHS-POP": base / "core/data/ghs_pop/ghs_pop_global.tif",
         "Master-Linktypen": base / "core/scripts/visum/helper_files/master_linktypes.net",
     }
@@ -135,10 +131,34 @@ def pipeline_readiness(
     return missing
 
 
+# Geofabrik extracts without complete ISO metadata. The codes describe the
+# named countries and territories, excluding incidental extract-border overlap.
+_GEOFABRIK_COUNTRY_CODES = {
+    "alps": ("AT", "CH", "DE", "FR", "IT", "LI"),
+    "american-oceania": ("AS", "GU", "MP", "UM"),
+    "azores": ("PT",),
+    "britain-and-ireland": ("GB", "IE"),
+    "canary-islands": ("ES",),
+    "comores": ("KM", "YT"),
+    "dach": ("DE", "AT", "CH"),
+    "great-britain": ("GB",),
+    "guernsey-jersey": ("GG", "JE"),
+    "ireland-and-northern-ireland": ("IE", "GB"),
+    "isle-of-man": ("IM",),
+    "kosovo": ("XKO",),
+    "sea": ("BN", "ID", "KH", "LA", "MM", "MY", "PH", "SG", "TH", "TL", "VN"),
+    "south-africa-and-lesotho": ("ZA", "LS"),
+    "xk": ("XKO",),
+}
+
+
 def resolve_all_iso3_country_codes(
     location: Any = None,
     step_data: Optional[Mapping[str, Any]] = None,
     project_path: Optional[str] = None,
+    *,
+    geofabrik_index: Optional[Mapping[str, Any]] = None,
+    default_country: str = "DEU",
 ) -> str:
     """Resolve all involved ISO 3166-1 alpha-3 country codes as comma-separated string (e.g. 'DEU, DNK')."""
     import pycountry
@@ -162,6 +182,8 @@ def resolve_all_iso3_country_codes(
             code3 = CUSTOM_GADM_ISO3_MAP[a2]
             if code3 not in iso3_list:
                 iso3_list.append(code3)
+            return
+        if not (a2.isascii() and a2.isalpha()):
             return
         if len(a2) == 2:
             try:
@@ -225,9 +247,8 @@ def resolve_all_iso3_country_codes(
                     pbf_items.append({"filename": pbf_file.name})
 
     if pbf_items:
-        geofabrik_index = None
         index_path = Path(tool_root()) / "core" / "data" / "osm" / "geofabrik-index.json"
-        if index_path.is_file():
+        if geofabrik_index is None and index_path.is_file():
             try:
                 with open(index_path, "r", encoding="utf-8") as f:
                     geofabrik_index = json.load(f)
@@ -241,38 +262,48 @@ def resolve_all_iso3_country_codes(
                 if fid:
                     id_to_feature[fid] = feat
 
+        def add_feature_codes(feature):
+            props = feature.get("properties", {})
+            code_list = _GEOFABRIK_COUNTRY_CODES.get(props.get("id"), props.get("iso3166-1:alpha2") or [])
+            for code in code_list:
+                _add_alpha2(code)
+            return bool(code_list)
+
         for item in pbf_items:
             if item.get("country_code"):
                 _add_alpha2(item["country_code"])
             if item.get("iso3"):
                 _add_alpha2(item["iso3"])
 
-            osm_id = str(item.get("osm_id") or "")
+            osm_id = str(item.get("osm_id") or item.get("id") or "")
             filename = str(item.get("filename") or item.get("name") or "")
             norm_name = normalize_pbf_name(filename)
 
             feat = id_to_feature.get(osm_id) or id_to_feature.get(norm_name)
             if not feat:
+                url = item.get("url")
                 for f_item in id_to_feature.values():
                     pbf_u = f_item.get("properties", {}).get("urls", {}).get("pbf", "")
-                    if pbf_u and os.path.basename(pbf_u) == filename:
+                    if pbf_u and (pbf_u == url or normalize_pbf_name(os.path.basename(pbf_u)) == norm_name):
                         feat = f_item
                         break
 
             if feat:
+                # Regional extracts inherit their country; aggregates can have
+                # countries only in their descendants.
                 cur = feat
-                while cur:
-                    props = cur.get("properties", {})
-                    fid = props.get("id")
-                    if fid in ("kosovo", "xk"):
-                        _add_alpha2("XKO")
-                        break
-                    iso_a2 = props.get("iso3166-1:alpha2")
-                    if iso_a2 and isinstance(iso_a2, list) and iso_a2[0]:
-                        _add_alpha2(iso_a2[0])
-                        break
-                    parent_id = props.get("parent")
-                    cur = id_to_feature.get(parent_id) if parent_id else None
+                while cur and not add_feature_codes(cur):
+                    cur = id_to_feature.get(cur.get("properties", {}).get("parent"))
+                if not cur:
+                    parents = {feat.get("properties", {}).get("id")}
+                    while parents:
+                        children = [
+                            child for child in id_to_feature.values()
+                            if child.get("properties", {}).get("parent") in parents
+                        ]
+                        parents = {
+                            child["properties"]["id"] for child in children if not add_feature_codes(child)
+                        }
 
             if not feat and norm_name:
                 try:
@@ -282,8 +313,8 @@ def resolve_all_iso3_country_codes(
                 except Exception:
                     pass
 
-    if not iso3_list:
-        iso3_list = ["DEU"]
+    if not iso3_list and default_country:
+        iso3_list = [default_country]
 
     return ", ".join(iso3_list)
 
@@ -492,7 +523,7 @@ def get_osm_download_geometry(
         refs = step_data.get("pbf_references") or step_data.get("download_jobs") or []
         for ref in refs:
             if isinstance(ref, dict):
-                for k in ("id", "filename", "name", "url"):
+                for k in ("osm_id", "id", "filename", "name", "url"):
                     val = ref.get(k)
                     if val and isinstance(val, str):
                         pbf_targets.add(val)
@@ -590,16 +621,22 @@ def prepare_clipped_gadm_layers(
     poly_path: Optional[str | Path] = None,
     step_data: Optional[dict] = None,
     log_fn=print,
+    *,
+    provenance: Optional[dict] = None,
 ) -> dict[str, str]:
-    """Pre-crop global GADM ADM0..3 layers using the OSM download region spatial bounds (buffered by 50 km) before Model 1."""
-    import json
+    """Prepare Model 1 layers from local GADM packages and legacy global files."""
+    import geopandas as gpd
+    import pandas as pd
     import pyogrio
 
+    from .download_files import compute_file_hash
+    from .gadm import VERSION, country_package, package_layers
+
     project_path = Path(project_path)
-    gadm_dir = Path(tool_root()) / "core" / "data" / "gadm"
+    data_root = Path(tool_root()) / "core" / "data"
+    gadm_dir = data_root / "gadm"
     temp_dir = project_path / "temp" / "gadm_temp"
     temp_dir.mkdir(parents=True, exist_ok=True)
-    meta_file = temp_dir / "adm_clip_meta.json"
 
     result_paths = {}
     bbox = None
@@ -648,68 +685,92 @@ def prepare_clipped_gadm_layers(
         geom = buffer_geometry_km(geom, buffer_km=50.0)
         bbox = geom.bounds
 
-    current_bbox_list = [round(c, 5) for c in bbox] if bbox else None
-    cache_valid = False
-    if meta_file.is_file() and current_bbox_list:
-        try:
-            with open(meta_file, "r", encoding="utf-8") as f:
-                saved_meta = json.load(f)
-            if (
-                saved_meta.get("bbox") == current_bbox_list
-                and saved_meta.get("hard_clip") is True
-                and saved_meta.get("buffer_km") == 50.0
-            ):
-                cache_valid = True
-        except Exception:
-            cache_valid = False
+    codes = resolve_all_iso3_country_codes(
+        (step_data or {}).get("selected_loc"), step_data, str(project_path), default_country=""
+    )
+    packages = {}
+    missing = []
+    for code in filter(None, codes.split(", ")):
+        path = country_package(data_root, code)
+        layers = package_layers(path)
+        if layers:
+            packages[code] = (path, layers)
+        else:
+            missing.append(code)
+    if missing:
+        log_fn(f"Hinweis: GADM-Länderpakete fehlen für {', '.join(missing)}. "
+               "Es werden die lokal vorhandenen Verwaltungsgrenzen verwendet.")
+    if not codes and not all((gadm_dir / f"gadm_adm{level}.gpkg").is_file() for level in range(4)):
+        log_fn("Hinweis: Für die OSM-Auswahl konnten keine GADM-Länder ermittelt werden.")
+
+    checksums = {}
+    if provenance is not None:
+        provenance.update(
+            requested_countries=codes.split(", ") if codes else [],
+            missing_country_packages=missing,
+            bounds_wgs84=list(bbox) if bbox is not None else None,
+            levels={},
+        )
 
     for level in range(4):
         global_file = gadm_dir / f"gadm_adm{level}.gpkg"
-        clipped_file = temp_dir / f"gadm_adm{level}_clipped.gpkg"
+        prepared_file = temp_dir / f"gadm_adm{level}_clipped.gpkg"
+        sources = [(path, layers[level]) for path, layers in packages.values() if level in layers]
+        if global_file.is_file() and (missing or not packages):
+            # Preserve offline support for installations with the original datasets.
+            sources = [(global_file, None)]
 
-        if not global_file.is_file():
-            result_paths[f"gadm_adm{level}"] = str(global_file)
-            continue
-
-        if cache_valid and clipped_file.is_file() and clipped_file.stat().st_size > 0:
-            result_paths[f"gadm_adm{level}"] = str(clipped_file)
-            continue
-
-        if bbox is None:
-            result_paths[f"gadm_adm{level}"] = str(global_file)
-            continue
-
-        try:
-            import geopandas as gpd
-
-            log_fn(f"GADM ADM{level}: Schneide globale ADM-Datei hart auf 50 km gepufferte OSM-Umrisslinie zu ...")
-            df = pyogrio.read_dataframe(global_file, bbox=bbox)
-            if df.empty:
-                result_paths[f"gadm_adm{level}"] = str(global_file)
+        frames = []
+        used_sources = []
+        unreadable_sources = []
+        for path, layer in sources:
+            relative_path = path.relative_to(data_root).as_posix()
+            try:
+                if provenance is not None and path not in checksums:
+                    checksums[path] = compute_file_hash(path)
+                frame = pyogrio.read_dataframe(path, layer=layer, bbox=bbox)
+            except Exception as exc:
+                unreadable_sources.append(relative_path)
+                log_fn(f"Hinweis: GADM ADM{level} aus {path.name} konnte nicht gelesen werden ({exc}).")
                 continue
+            if "COUNTRY" not in frame.columns and "NAME_0" in frame.columns:
+                frame = frame.rename(columns={"NAME_0": "COUNTRY"})
+            frames.append(frame.to_crs("EPSG:4326"))
+            if provenance is not None:
+                used_sources.append({
+                    "path_relative_to_data_root": relative_path,
+                    "kind": "country_package" if layer is not None else "legacy_global",
+                    "gadm_version": VERSION if layer is not None else None,
+                    "layer": layer,
+                    "sha256": checksums[path],
+                })
 
-            gdf = gpd.GeoDataFrame(df, geometry="geometry", crs="EPSG:4326")
+        fields = ["GID_0", "COUNTRY"] + [
+            f"{name}_{index}" for index in range(1, level + 1) for name in ("GID", "NAME")
+        ]
+        if frames:
+            combined = gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), geometry="geometry", crs="EPSG:4326")
             if geom is not None and not geom.is_empty:
-                gdf = gpd.clip(gdf, mask=geom)
-                gdf = gdf[~gdf.geometry.is_empty]
+                combined = gpd.clip(combined, mask=geom, keep_geom_type=True)
+                combined = combined[combined.geom_type.isin(["Polygon", "MultiPolygon"])]
+        else:
+            combined = gpd.GeoDataFrame(geometry=[], crs="EPSG:4326")
+        for field in fields:
+            if field not in combined:
+                combined[field] = pd.Series(index=combined.index, dtype="object")
+        if combined.empty:
+            log_fn(f"Hinweis: Für das Gebiet sind keine GADM-Objekte der Ebene ADM{level} vorhanden.")
 
-            if gdf.empty:
-                result_paths[f"gadm_adm{level}"] = str(global_file)
-                continue
-
-            pyogrio.write_dataframe(gdf, clipped_file, driver="GPKG")
-            log_fn(f"GADM ADM{level} erfolgreich hart zugeschnitten ({len(gdf)} Regionen): {clipped_file.name}")
-            result_paths[f"gadm_adm{level}"] = str(clipped_file)
-        except Exception as exc:
-            log_fn(f"Hinweis: Zuschneiden von ADM{level} übersprungen ({exc}), verwende Quelldatei.")
-            result_paths[f"gadm_adm{level}"] = str(global_file)
-
-    if current_bbox_list:
-        try:
-            with open(meta_file, "w", encoding="utf-8") as f:
-                json.dump({"bbox": current_bbox_list, "hard_clip": True, "buffer_km": 50.0}, f, indent=2)
-        except Exception:
-            pass
+        pyogrio.write_dataframe(
+            combined, prepared_file, driver="GPKG", geometry_type="MultiPolygon", promote_to_multi=True,
+        )
+        result_paths[f"gadm_adm{level}"] = str(prepared_file)
+        if provenance is not None:
+            provenance["levels"][f"adm{level}"] = {
+                "sources": used_sources,
+                "unreadable_sources": unreadable_sources,
+                "feature_count": len(combined),
+            }
 
     return result_paths
 
@@ -1239,7 +1300,7 @@ class UrbanActPipeline:
         for level in range(4):
             context[f"gadm_adm{level}"] = str(root / f"core/data/gadm/gadm_adm{level}.gpkg")
 
-        # Pre-clip global GADM ADM layers to project spatial bounds before Model 1
+        gadm_inputs: dict = {}
         if centrality_review is None:
             benchmark_step("gadm_clipping")
             context.update(prepare_clipped_gadm_layers(
@@ -1247,6 +1308,7 @@ class UrbanActPipeline:
                 phase_a.get("bound_pa"),
                 step_data=self.step_data,
                 log_fn=callbacks.log,
+                provenance=gadm_inputs,
             ))
 
         current_model = {"key": None}
@@ -1269,6 +1331,18 @@ class UrbanActPipeline:
             "model6": {},
             "importance_foot": {},
         }
+        gadm_change_note = None
+        if centrality_review is None:
+            model_parameters["model1"]["gadm_inputs"] = gadm_inputs
+            previous_model1 = manifest.get("phases", {}).get("model1", {})
+            previous_gadm = (previous_model1.get("parameters") or {}).get("gadm_inputs")
+            if previous_model1.get("status") == "done" and previous_gadm != gadm_inputs:
+                gadm_change_note = (
+                    "GADM-Eingaben haben sich geändert. Modell 1 und die Folgeschritte werden neu berechnet."
+                    if previous_gadm is not None
+                    else "Für den bisherigen Lauf fehlen GADM-Quellangaben. Modell 1 und die Folgeschritte werden neu berechnet."
+                )
+                log(gadm_change_note)
         current_runtime_models = dict(manifest["runtime"]["models"])
         reusable_outputs: dict[str, dict[str, object]] = {}
         reuse_allowed = not force_restart_models and not ("osm_phase_a" in forced_recalc_keys)
@@ -1308,11 +1382,7 @@ class UrbanActPipeline:
             )
             phase = (manifest.get("phases") or {}).get(description.key) or {}
             stored_parameters = phase.get("parameters") or {}
-            legacy_model1_parameters = description.key == "model1" and not stored_parameters
-            parameters_unchanged = (
-                stored_parameters == model_parameters[description.key]
-                or legacy_model1_parameters
-            )
+            parameters_unchanged = stored_parameters == model_parameters[description.key]
             can_reuse = (
                 reuse_allowed
                 and (description.key not in forced_recalc_keys)
@@ -1322,8 +1392,6 @@ class UrbanActPipeline:
             )
             if can_reuse:
                 reusable_outputs[description.key] = dict(phase.get("outputs") or {})
-                if legacy_model1_parameters:
-                    phase["parameters"] = model_parameters[description.key]
             else:
                 reuse_allowed = False
 
@@ -1340,6 +1408,7 @@ class UrbanActPipeline:
                 description.key,
                 "running",
                 parameters=model_parameters[description.key],
+                logs=([gadm_change_note] if gadm_change_note else []) if description.key == "model1" else None,
             )
             save_pipeline_manifest(self.project_path, manifest)
             any_model_executed["flag"] = True

@@ -876,18 +876,6 @@ class GridAreaStepWidget(_Q_WIDGET_BASE):
         if lat is None or lon is None:
             return None
 
-        gpkg_path = Path(tool_root()) / "core" / "data" / "gadm" / "gadm_adm2.gpkg"
-        if not gpkg_path.exists():
-            return None
-
-        adm2_src = QgsVectorLayer(f"{gpkg_path}|layername=gadm_adm2", "ADM2_Src", "ogr")
-        if not adm2_src.isValid():
-            return None
-
-        country_codes = self._get_selected_country_codes()
-        field_names = [f.name() for f in adm2_src.fields()]
-        gid_field = next((f for f in ("GID_0", "ISO", "ADM0_A3", "iso_a3") if f in field_names), None)
-
         buffered_geom = self._get_osm_download_buffered_geom()
         qgs_buffered_geom = None
         req = QgsFeatureRequest()
@@ -906,10 +894,6 @@ class GridAreaStepWidget(_Q_WIDGET_BASE):
             d_lon = 200.0 / (111.32 * cos_lat)
             filter_rect = QgsRectangle(lon - d_lon, lat - d_lat, lon + d_lon, lat + d_lat)
             req.setFilterRect(filter_rect)
-
-        if country_codes and gid_field:
-            in_clause = ", ".join(f"'{c}'" for c in country_codes)
-            req.setFilterExpression(f'"{gid_field}" IN ({in_clause})')
 
         # Build union of selected cells (PA, IA1, IA2) to cut out of ADM2
         selected_geoms = []
@@ -931,7 +915,7 @@ class GridAreaStepWidget(_Q_WIDGET_BASE):
         adm2_layer.updateFields()
 
         out_features = []
-        for feat in adm2_src.getFeatures(req):
+        for feat in self._adm2_features(req):
             geom = feat.geometry()
             if not geom or geom.isEmpty():
                 continue
@@ -1258,24 +1242,38 @@ class GridAreaStepWidget(_Q_WIDGET_BASE):
         raw_codes = resolve_all_iso3_country_codes(self.selected_location, step_data)
         return [c.strip().upper() for c in raw_codes.split(",") if c.strip()]
 
+    def _adm2_features(self, request):
+        if QgsVectorLayer is None:
+            return
+
+        from core.app.app_core.gadm import country_package, package_layers
+
+        data_root = Path(tool_root()) / "core" / "data"
+        global_path = data_root / "gadm" / "gadm_adm2.gpkg"
+        legacy_codes = []
+        for code in self._get_selected_country_codes():
+            path = country_package(data_root, code)
+            levels = package_layers(path)
+            if not levels:
+                legacy_codes.append(code)
+            elif 2 in levels:
+                source = QgsVectorLayer(f"{path}|layername={levels[2]}", "ADM2", "ogr")
+                if source.isValid():
+                    yield from source.getFeatures(request)
+
+        if legacy_codes and global_path.is_file():
+            source = QgsVectorLayer(f"{global_path}|layername=gadm_adm2", "ADM2", "ogr")
+            if source.isValid():
+                legacy_request = QgsFeatureRequest(request)
+                in_clause = ", ".join(f"'{code}'" for code in legacy_codes)
+                legacy_request.setFilterExpression(f'"GID_0" IN ({in_clause})')
+                yield from source.getFeatures(legacy_request)
+
     def _compute_oa_cell_count(self) -> int:
         lat = self._location_lat()
         lon = self._location_lon()
         if lat is None or lon is None:
             return 0
-        country_codes = self._get_selected_country_codes()
-
-        gpkg_path = Path(tool_root()) / "core" / "data" / "gadm" / "gadm_adm2.gpkg"
-        if not gpkg_path.exists() or QgsVectorLayer is None:
-            return 0
-
-        adm2_src = QgsVectorLayer(f"{gpkg_path}|layername=gadm_adm2", "ADM2_Src", "ogr")
-        if not adm2_src.isValid():
-            return 0
-
-        field_names = [f.name() for f in adm2_src.fields()]
-        gid_field = next((f for f in ("GID_0", "ISO", "ADM0_A3", "iso_a3") if f in field_names), None)
-
         buffered_geom = self._get_osm_download_buffered_geom()
         qgs_buffered_geom = None
         req = QgsFeatureRequest()
@@ -1292,12 +1290,8 @@ class GridAreaStepWidget(_Q_WIDGET_BASE):
             d_deg = 3.5
             req.setFilterRect(QgsRectangle(lon - d_deg, lat - d_deg, lon + d_deg, lat + d_deg))
 
-        if country_codes and gid_field:
-            in_clause = ", ".join(f"'{c}'" for c in country_codes)
-            req.setFilterExpression(f'"{gid_field}" IN ({in_clause})')
-
         count = 0
-        for feat in adm2_src.getFeatures(req):
+        for feat in self._adm2_features(req):
             geom = feat.geometry()
             if not geom or geom.isEmpty():
                 continue

@@ -34,7 +34,7 @@ class PipelineConfigurationTests(unittest.TestCase):
 
             blockers = pipeline_readiness(str(project), step_data, root=str(root))
 
-            self.assertTrue(any(item.startswith("GADM ADM0 fehlt:") for item in blockers))
+            self.assertFalse(any(item.startswith("GADM") for item in blockers))
             self.assertTrue(any(item.startswith("GHS-POP fehlt:") for item in blockers))
             self.assertFalse(any(item.startswith("Keine PBF") for item in blockers))
 
@@ -174,6 +174,27 @@ class PipelineConfigurationTests(unittest.TestCase):
 
         codes = resolve_all_iso3_country_codes(location=loc, step_data=step_data)
         self.assertEqual(codes, "DEU, DNK")
+
+    def test_country_codes_for_osm_regions_and_aggregates(self):
+        from core.app.app_core.pipeline import resolve_all_iso3_country_codes
+
+        index = {"features": [{"properties": props} for props in (
+            {"id": "de", "iso3166-1:alpha2": ["DE"]},
+            {"id": "de/bw", "parent": "de"},
+            {"id": "de/by", "parent": "de"},
+            {"id": "israel-and-palestine", "iso3166-1:alpha2": ["IL", "PS"]},
+            {"id": "dach"},
+            {"id": "benelux"},
+            {"id": "be", "parent": "benelux", "iso3166-1:alpha2": ["BE"]},
+            {"id": "nl", "parent": "benelux", "iso3166-1:alpha2": ["NL"]},
+        )]}
+        result = resolve_all_iso3_country_codes(
+            step_data={"download_jobs": [{"osm_id": item} for item in ("de/bw", "de/by", "dach", "israel-and-palestine", "benelux")]},
+            geofabrik_index=index,
+            default_country="",
+        )
+        self.assertEqual(result, "DEU, AUT, CHE, ISR, PSE, BEL, NLD")
+        self.assertEqual(resolve_all_iso3_country_codes(geofabrik_index=index, default_country=""), "")
 
 
 if __name__ == "__main__":

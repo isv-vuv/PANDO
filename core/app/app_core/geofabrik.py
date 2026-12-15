@@ -3,8 +3,10 @@ import json
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Callable, Optional
+from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 GEOFABRIK_INDEX_URL = "https://download.geofabrik.de/index-v1.json"
@@ -205,6 +207,28 @@ def _load_sizes_index() -> dict[str, int]:
 
 _PBF_DETAILS_CACHE: dict[tuple, dict] = {}
 _URL_SIZE_CACHE: dict[str, int] = _load_sizes_index()
+
+
+def _fetch_pbf_size(url: str, user_agent: str) -> Optional[int]:
+    """Get the size without transferring a PBF file."""
+    headers = {"User-Agent": user_agent, "Accept-Encoding": "identity"}
+    try:
+        with urlopen(Request(url, headers=headers, method="HEAD"), timeout=6) as response:
+            size = int(response.headers.get("Content-Length", 0))
+            if size > 0:
+                return size
+    except (OSError, ValueError):
+        pass
+
+    # Some mirrors omit Content-Length. The Geofabrik download table
+    # supplies a rounded size in that case.
+    try:
+        page_url = urljoin(url, "./")
+        with urlopen(Request(page_url, headers=headers), timeout=6) as response:
+            sizes = scrape_sizes_from_geofabrik_html(response.read().decode("utf-8", "replace"), response.geturl())
+        return sizes.get(url.lower()) or sizes.get(os.path.basename(url).lower())
+    except (OSError, ValueError):
+        return None
 
 
 def _extract_lat_lon(loc) -> tuple[Optional[float], Optional[float]]:
@@ -536,16 +560,40 @@ def find_pbf_details(
         return res
 
     all_target_regions = _collect_all_regions(final_list)
+    unknown_by_url = {}
     for r in all_target_regions:
-        r_url = str(r.get("pbf_url") or "").lower()
+        pbf_url = str(r.get("pbf_url") or "")
+        r_url = pbf_url.lower()
         fn = os.path.basename(r_url).lower()
         norm = normalize_pbf_name(fn)
         oid = str(r.get("osm_id") or r.get("id") or "").lower()
-        r["size_bytes"] = _URL_SIZE_CACHE.get(r_url) or _URL_SIZE_CACHE.get(fn) or _URL_SIZE_CACHE.get(norm) or _URL_SIZE_CACHE.get(oid) or 0
+        r["size_bytes"] = _URL_SIZE_CACHE.get(r_url) or _URL_SIZE_CACHE.get(fn) or _URL_SIZE_CACHE.get(norm) or _URL_SIZE_CACHE.get(oid)
+        parsed_url = urlsplit(pbf_url)
+        if not r["size_bytes"] and parsed_url.scheme == "https" and parsed_url.hostname == "download.geofabrik.de":
+            unknown_by_url.setdefault(pbf_url, []).append(r)
 
     # Yield candidate regions immediately
     if on_regions_found:
         on_regions_found({"pbfs": final_list})
+
+    if on_size_updated and unknown_by_url:
+        def resolve_size(url):
+            if is_cancelled and is_cancelled():
+                return None
+            return _fetch_pbf_size(url, user_agent)
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            pending = {pool.submit(resolve_size, url): url for url in unknown_by_url}
+            for future in as_completed(pending):
+                if is_cancelled and is_cancelled():
+                    return {"pbfs": []}
+                size = future.result()
+                if size is not None:
+                    url = pending[future]
+                    _URL_SIZE_CACHE[url.lower()] = size
+                    for region in unknown_by_url[url]:
+                        region["size_bytes"] = size
+                        on_size_updated(str(region["osm_id"]), size)
 
     result = {"pbfs": final_list}
     if cache_key is not None:
