@@ -30,3 +30,4 @@ OFF
 core/scripts/visum/helper_files/LINKTYPE_Visum.xlsm
 geofabrik-index.json
 geofabrik_sizes.json
+core/data/ghs_pop/ghs_pop_global_tiles/

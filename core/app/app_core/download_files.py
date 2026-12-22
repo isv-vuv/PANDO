@@ -27,6 +27,10 @@ DATASET_MAP = {
     "ghs_pop_global.tif": ("ghs_pop", "ghs_pop_global.tif"),
 }
 
+# Tiles of the population raster, at the same URL as the files above
+GHS_POP_TILE_DIRECTORY = "ghs_pop_global_tiles"
+GHS_POP_TILE_PREFIX = "ghs_pop_global_R"
+
 CHUNK_SIZE = 8 * 1024 * 1024  # 8 MB chunks for efficient IO with large files
 
 logging.basicConfig(
@@ -38,6 +42,8 @@ logging.basicConfig(
 
 def get_dataset_target_path(filename: str, base_dir: Path) -> Path:
     """Returns the absolute target Path for a dataset under base_dir (typically core/data)."""
+    if filename.startswith(GHS_POP_TILE_PREFIX):
+        return base_dir / "ghs_pop" / GHS_POP_TILE_DIRECTORY / filename
     subfolder, target_name = DATASET_MAP.get(filename, ("", filename))
     if subfolder:
         return base_dir / subfolder / target_name

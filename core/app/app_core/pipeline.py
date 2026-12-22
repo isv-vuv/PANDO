@@ -13,6 +13,7 @@ from pathlib import Path
 from threading import Event
 from typing import Any, Callable, Mapping, Optional
 
+from core.app.app_core import ghs_pop
 from core.app.app_core.geo import get_utm_epsg
 from core.app.app_core.geofabrik import find_region_features, region_filename
 from core.app.app_core.grid import restore_grid_geometries
@@ -125,10 +126,14 @@ def pipeline_readiness(
     if not isinstance(selected, Mapping) or not selected.get("PA"):
         missing.append("Mindestens eine PA-Zelle ist erforderlich")
     resources = {
-        "GHS-POP": base / "core/data/ghs_pop/ghs_pop_global.tif",
         "Master-Linktypen": base / "core/scripts/visum/helper_files/master_linktypes.net",
     }
     missing.extend(f"{label} fehlt: {path}" for label, path in resources.items() if not path.is_file())
+    if not ghs_pop.global_raster(base).is_file():
+        tiles = ghs_pop.required_tiles(base, step_data)
+        missing_tiles = ghs_pop.missing_tiles(base, tiles)
+        if missing_tiles or not tiles:
+            missing.append(f"GHS-POP fehlt: {len(missing_tiles)} von {len(tiles)} Rasterkacheln (Download in Schritt 2)")
     return missing
 
 
@@ -1220,7 +1225,9 @@ class UrbanActPipeline:
             callbacks.output(key, str(value))
 
         benchmark_step("model_input_preparation")
-        effective_pop = custom_census or str(root / "core/data/ghs_pop/ghs_pop_global.tif")
+        effective_pop = custom_census or str(ghs_pop.prepare_population_raster(
+            root, self.step_data, Path(paths["temp"]) / "ghs_pop" / "ghs_pop_tiles.vrt", log=log,
+        ))
         if no_local_reference and centrality_review is None:
             pop_local = create_dummy_population(
                 str(phase_a["osm_pop_0"]),
