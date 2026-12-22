@@ -9,6 +9,7 @@ from typing import Optional
 from pathlib import Path
 
 from core.locales import localizer
+from core.locales.message_translation import translate_message
 from core.app.app_core.workflow_state import StepId
 from core.app.app_qt.qt_base import (
     AnimatedProgressBar,
@@ -606,6 +607,7 @@ class VisumStepWidget(_Q_WIDGET_BASE):
         self.log_group.setTitle(escape_mnemonic(title))
 
     def _on_phase_started(self, phase_name: str) -> None:
+        phase_name = translate_message(phase_name)
         self._log_import_phase = phase_name
         self._update_log_title()
         self.phase_label.setText(phase_name)
@@ -614,6 +616,7 @@ class VisumStepWidget(_Q_WIDGET_BASE):
 
     def _on_substep_started(self, substep_name: str) -> None:
         if substep_name:
+            substep_name = translate_message(substep_name)
             self.phase_progress.setFormat(f"%p% – {substep_name}")
             self.phase_progress.setToolTip(substep_name)
         else:
@@ -656,7 +659,7 @@ class VisumStepWidget(_Q_WIDGET_BASE):
         except OSError:
             return
         if content.strip():
-            self.log_edit.setPlainText(content.rstrip("\n"))
+            self.log_edit.setPlainText(translate_message(content.rstrip("\n")))
             sb = self.log_edit.verticalScrollBar()
             if sb:
                 sb.setValue(sb.maximum())
@@ -664,7 +667,8 @@ class VisumStepWidget(_Q_WIDGET_BASE):
     def append_log(self, text: str) -> None:
         if text.startswith("PROGRESS_INLINE:"):
             text = text[len("PROGRESS_INLINE:"):].strip()
-        self.log_edit.append(text)
+        # The log file keeps the source text, so it can be shown in either language.
+        self.log_edit.append(translate_message(text))
         sb = self.log_edit.verticalScrollBar()
         if sb:
             sb.setValue(sb.maximum())
@@ -711,7 +715,7 @@ class VisumStepWidget(_Q_WIDGET_BASE):
             except Exception:
                 pass
             self.phase_progress.setValue(100)
-            self.phase_progress.setFormat("%p% – Abgeschlossen")
+            self.phase_progress.setFormat("%p% – " + translate_message("Abgeschlossen"))
             self.overall_progress.setValue(100)
             self.phase_label.setText(self.localizer.get_string("step5_status_completed", default="Status: Erfolgreich abgeschlossen"))
             self.append_log(self.localizer.get_string("step5_msg_success", default=message))

@@ -8,6 +8,9 @@ DEFAULT_LOCALES_DIR = os.path.dirname(os.path.abspath(__file__))
 
 logger = logging.getLogger(__name__)
 
+# Placeholders that carry German source messages, e.g. the text of an exception.
+_MESSAGE_PLACEHOLDERS = ("error", "error_details", "message", "phase", "blockers")
+
 # --- Singleton-Instanz der Localizer-Klasse ---
 class _Localizer:
     def __init__(self, locales_dir: str = DEFAULT_LOCALES_DIR, default_language: str = "de") -> None:
@@ -74,6 +77,11 @@ class _Localizer:
                     pass
 
     def get_string(self, key: str, default: Optional[str] = None, **kwargs) -> str:
+        if self.current_lang_code == "en":
+            from core.locales.message_translation import translate_message
+            for name in _MESSAGE_PLACEHOLDERS:
+                if isinstance(kwargs.get(name), str):
+                    kwargs[name] = translate_message(kwargs[name], "en")
         template = self.languages.get(self.current_lang_code, {}).get(key)
         if template is None:
             template = self.languages.get(self.default_language, {}).get(key)

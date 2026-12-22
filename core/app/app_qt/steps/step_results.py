@@ -25,6 +25,7 @@ from core.app.app_qt.qt_base import (
     app_font,
     bind_header_scroll_separator,
     create_step_header,
+    escape_mnemonic,
     pyqtSignal,
     qfont_bold,
     qt_enum,
@@ -411,7 +412,7 @@ class ResultCardWidget(_Q_WIDGET_BASE):
         self._setup_ui()
 
     def _setup_ui(self) -> None:
-        self.group_box = QtWidgets.QGroupBox(self.title, self)
+        self.group_box = QtWidgets.QGroupBox(escape_mnemonic(self.title), self)
         card_layout = QtWidgets.QVBoxLayout(self.group_box)
         card_layout.setContentsMargins(12, 10, 12, 10)
         card_layout.setSpacing(6)

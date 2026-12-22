@@ -13,6 +13,7 @@ from core.app.app_qt.qt_base import (
     Dialogs,
     QtWidgets,
     app_font,
+    escape_mnemonic,
     qfont_bold,
 )
 from core.app.app_qt.steps.step_linktypes import LinkTypesEditorWidget
@@ -142,7 +143,7 @@ class LinkTypesConfigDialog(_Q_DIALOG_BASE):
         footer.addWidget(self.cancel_button)
 
         self.save_button = QtWidgets.QPushButton(
-            self.loc.get_string("linktypes_btn_save", default="Speichern & Übernehmen"),
+            escape_mnemonic(self.loc.get_string("linktypes_btn_save", default="Speichern & Übernehmen")),
             self,
         )
         self.save_button.setFont(app_font(9, qfont_bold()))

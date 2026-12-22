@@ -98,7 +98,25 @@ def load_result_layer(path, name=None):
             for item in items:
                 item.label = item.label.replace("Einw./ha", "Einw./Rasterzelle")
             shader.setColorRampItemList(items)
+    _translate_legend(layer)
     return layer
+
+
+def _translate_legend(layer) -> None:
+    """Show the German labels of the QML styles in the UI language; class values stay unchanged."""
+    from core.locales.message_translation import translate_message
+
+    renderer = layer.renderer()
+    if hasattr(renderer, "categories"):
+        for index, category in enumerate(renderer.categories()):
+            renderer.updateCategoryLabel(index, translate_message(category.label()))
+    elif hasattr(renderer, "shader") and renderer.shader() is not None:
+        function = renderer.shader().rasterShaderFunction()
+        if hasattr(function, "colorRampItemList"):
+            items = function.colorRampItemList()
+            for item in items:
+                item.label = translate_message(item.label)
+            function.setColorRampItemList(items)
 
 
 def create_osm_background():

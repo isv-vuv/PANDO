@@ -9,6 +9,8 @@ from core.app.app_core.project import tool_root
 from core.app.app_core.centrality_edits import project_session
 from core.app.app_core.report_data import report_blockers
 from core.app.app_core.workflow_state import StepId
+from core.locales.localizer import get_current_language
+from core.locales.message_translation import translate_message
 
 _BASE = QtWidgets.QWidget if QtWidgets is not None else object
 
@@ -109,7 +111,7 @@ class ReportStepWidget(_BASE):
         return self.localizer.get_string(key)
 
     def _readiness(self):
-        blockers = report_blockers(self.project_path)
+        blockers = [translate_message(blocker) for blocker in report_blockers(self.project_path)]
         if self.edit_session.busy:
             blockers.insert(0, self.text('report_busy'))
         if hasattr(self, 'disclaimer_check') and not self.disclaimer_check.isChecked():
@@ -121,7 +123,18 @@ class ReportStepWidget(_BASE):
             )
         self.generate_button.setEnabled(not blockers and self.process is None)
         self.status.setText(self.text('report_blocked') + '\n' + '\n'.join(blockers) if blockers else self.text('report_ready'))
+        if self._shows_german_report_in_english_ui():
+            self.status.setText(self.status.text() + '\n' + self.text('report_preview_german'))
         return not blockers
+
+    def _shows_german_report_in_english_ui(self):
+        if get_current_language() != 'en' or not self.pdf_path.is_file():
+            return False
+        try:
+            inputs = json.loads(self.pdf_path.with_name('report_inputs.json').read_text(encoding='utf-8'))
+            return inputs.get('language', 'de') == 'de'
+        except (OSError, ValueError, AttributeError):
+            return False
 
     def _controls(self, running):
         for button in self.language_buttons.values():
@@ -172,7 +185,7 @@ class ReportStepWidget(_BASE):
             else:
                 self.progress.setValue(message.get('percent', 0))
                 key = message.get('message', '')
-                self.status.setText(self.text(key) if key.startswith('report_') else key)
+                self.status.setText(self.text(key) if key.startswith('report_') else translate_message(key))
 
     def _read_error(self):
         if self.process is not None:
@@ -195,7 +208,7 @@ class ReportStepWidget(_BASE):
         if self._cancelled:
             self.status.setText(self.text('report_cancelled'))
         elif code != 0 or self._error:
-            self.status.setText(self.text('report_failed') + '\n' + (self._error or self._stderr or str(code)))
+            self.status.setText(self.text('report_failed') + '\n' + translate_message(self._error or self._stderr or str(code)))
         else:
             if self.load_pdf():
                 self.status.setText(self.text('report_progress_done'))

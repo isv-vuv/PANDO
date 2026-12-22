@@ -20,6 +20,7 @@ from core.app.app_qt.qt_base import (
     qt_enum,
     require_qgis_qt,
 )
+from core.locales.message_translation import translate_message
 
 _Q_DIALOG_BASE = QtWidgets.QDialog if QtWidgets is not None else object
 
@@ -67,7 +68,7 @@ def _format_step_label(step_num: Any) -> str:
             5: "Schritt 5: Visum-Import",
             6: "Schritt 6: Ergebnisse",
         }
-        return step_names.get(s, f"Schritt {s}")
+        return translate_message(step_names.get(s, f"Schritt {s}"))
     except (TypeError, ValueError):
         return str(step_num or "-")
 

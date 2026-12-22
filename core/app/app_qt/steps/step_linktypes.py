@@ -6,6 +6,7 @@ import copy
 from typing import Any, Mapping, Optional
 
 from core.locales import localizer
+from core.locales.message_translation import without_german_road_terms
 from core.app.app_core.workflow_state import StepId
 from core.app.app_core.linktypes_config import (
     ALL_LANES,
@@ -1067,7 +1068,7 @@ class LinkTypesEditorWidget(_Q_WIDGET_BASE):
             spec = STRUCTURED_BY_KEY[key]
             cat_cfg = self._config["categories"][key]
             self.cat_title_label.setText(f"{spec.key} ({spec.abbr}) — Rank {spec.rank}, GType {spec.gtype}")
-            self.cat_osm_ref_label.setText(spec.osm_ref)
+            self.cat_osm_ref_label.setText(without_german_road_terms(spec.osm_ref))
             self.cat_enabled_check.setChecked(bool(cat_cfg["enabled"]))
 
             for lane, cb in self._lane_checks.items():
@@ -1285,7 +1286,7 @@ class LinkTypesEditorWidget(_Q_WIDGET_BASE):
                     f"{sp['imp_car']:g}",
                     f"{sp['imp_bike']:g}",
                     f"{sp['imp_ped']:g}",
-                    str(sp.get("osm_ref", "")),
+                    without_german_road_terms(sp.get("osm_ref", "")),
                 )
                 for col, text in enumerate(vals):
                     item = QtWidgets.QTableWidgetItem(text)

@@ -15,6 +15,8 @@ import traceback
 from dataclasses import dataclass
 from typing import Callable, Optional, Sequence, Union
 
+from core.locales.message_translation import translate_message
+
 
 try:
     from qgis.PyQt import QtCore, QtGui, QtWidgets
@@ -469,7 +471,7 @@ class Dialogs:
     @staticmethod
     def _button_texts():
         try:
-            from core.locales.localizer import localizer
+            from core.locales import localizer
             yes = localizer.get_string("button_yes", default=localizer.get_string("option_yes", default="Ja"))
             no = localizer.get_string("button_no", default=localizer.get_string("option_no", default="Nein"))
             ok = localizer.get_string("button_ok", default="OK")
@@ -484,7 +486,7 @@ class Dialogs:
         box = QMessageBox(parent)
         box.setIcon(qt_enum(QMessageBox, "Information", "Icon"))
         box.setWindowTitle(title)
-        box.setText(text)
+        box.setText(translate_message(text))
         box.addButton(ok_text, qt_enum(QMessageBox, "AcceptRole", "ButtonRole"))
         box.exec_() if hasattr(box, "exec_") else box.exec()
 
@@ -495,7 +497,7 @@ class Dialogs:
         box = QMessageBox(parent)
         box.setIcon(qt_enum(QMessageBox, "Warning", "Icon"))
         box.setWindowTitle(title)
-        box.setText(text)
+        box.setText(translate_message(text))
         box.addButton(ok_text, qt_enum(QMessageBox, "AcceptRole", "ButtonRole"))
         box.exec_() if hasattr(box, "exec_") else box.exec()
 
@@ -506,7 +508,7 @@ class Dialogs:
         box = QMessageBox(parent)
         box.setIcon(qt_enum(QMessageBox, "Critical", "Icon"))
         box.setWindowTitle(title)
-        box.setText(text)
+        box.setText(translate_message(text))
         box.addButton(ok_text, qt_enum(QMessageBox, "AcceptRole", "ButtonRole"))
         box.exec_() if hasattr(box, "exec_") else box.exec()
 
@@ -517,7 +519,7 @@ class Dialogs:
         box = QMessageBox(parent)
         box.setIcon(qt_enum(QMessageBox, "Question", "Icon"))
         box.setWindowTitle(title)
-        box.setText(text)
+        box.setText(translate_message(text))
         yes_btn = box.addButton(yes_text, qt_enum(QMessageBox, "YesRole", "ButtonRole"))
         no_btn = box.addButton(no_text, qt_enum(QMessageBox, "NoRole", "ButtonRole"))
         box.setDefaultButton(no_btn)
@@ -530,7 +532,7 @@ class Dialogs:
         box = QMessageBox(parent)
         box.setIcon(qt_enum(QMessageBox, "Warning", "Icon"))
         box.setWindowTitle(title)
-        box.setText(text)
+        box.setText(translate_message(text))
         retry_btn = box.addButton(retry_text, qt_enum(QMessageBox, "AcceptRole", "ButtonRole"))
         cancel_btn = box.addButton(cancel_text, qt_enum(QMessageBox, "RejectRole", "ButtonRole"))
         box.setDefaultButton(retry_btn)
@@ -881,7 +883,7 @@ class BaseMainWindow(_Q_MAIN_WINDOW_BASE):
         self.taskbar = WindowsTaskbarProgress.get_instance(self)
 
     def set_status(self, text: str) -> None:
-        self.statusBar().showMessage(text)
+        self.statusBar().showMessage(translate_message(text))
 
 
 class PlaceholderMainWindow(BaseMainWindow):

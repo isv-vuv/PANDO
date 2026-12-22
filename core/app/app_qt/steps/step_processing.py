@@ -10,6 +10,7 @@ from threading import Event
 from typing import Optional
 
 from core.locales import localizer
+from core.locales.message_translation import translate_message
 from core.app.app_core.geo import get_utm_epsg
 from core.app.app_core.model_pipeline import load_parameter_defaults
 from core.app.app_core.pipeline import PipelineCallbacks, UrbanActPipeline, pipeline_readiness
@@ -253,7 +254,7 @@ class ProcessingStepWidget(_Q_WIDGET_BASE):
             (self.nw_min_intensity_l3_edit, "Mindest-Intensität Stufe 3", 0, 25),
         ):
             if edit is not None:
-                yield edit, label, minimum, maximum, nationwide_enabled
+                yield edit, translate_message(label), minimum, maximum, nationwide_enabled
 
     def _validate_numeric_parameters(self) -> list[str]:
         errors = []
@@ -676,7 +677,7 @@ class ProcessingStepWidget(_Q_WIDGET_BASE):
             self.next_requested.emit()
 
     def refresh_readiness(self) -> None:
-        blockers = pipeline_readiness(self.project_path, self.step_data)
+        blockers = [translate_message(blocker) for blocker in pipeline_readiness(self.project_path, self.step_data)]
         blockers.extend(self._validate_numeric_parameters())
         if self.rb_ref_yes.isChecked():
             reference = self.reference_edit.text().strip()
@@ -847,6 +848,7 @@ class ProcessingStepWidget(_Q_WIDGET_BASE):
         super().closeEvent(event)
 
     def _handle_phase_started(self, name: str, index: int, total: int) -> None:
+        name = translate_message(name)
         self._current_phase = name
         self._phase_index = index
         self._phase_total = total
@@ -865,7 +867,7 @@ class ProcessingStepWidget(_Q_WIDGET_BASE):
             self.overall_progress.setValue(int(round(overall)))
 
     def _handle_phase_detail(self, detail: str) -> None:
-        text = " ".join(str(detail).split())
+        text = translate_message(" ".join(str(detail).split()))
         if not text:
             return
         if self._current_phase and not text.startswith(self._current_phase):
@@ -880,7 +882,7 @@ class ProcessingStepWidget(_Q_WIDGET_BASE):
         if not message:
             return
         if message.startswith("PROGRESS_INLINE:"):
-            formatted = message[len("PROGRESS_INLINE:"):].strip()
+            formatted = translate_message(message[len("PROGRESS_INLINE:"):].strip())
             if not getattr(self, "_is_logging_inline", False):
                 self.log_box.appendPlainText(formatted)
                 self._is_logging_inline = True
@@ -902,7 +904,7 @@ class ProcessingStepWidget(_Q_WIDGET_BASE):
                 self._is_logging_inline = False
         else:
             self._is_logging_inline = False
-            self.log_box.appendPlainText(message)
+            self.log_box.appendPlainText(translate_message(message))
 
     def _handle_output(self, key: str, path: str) -> None:
         self._outputs[key] = path
@@ -1292,7 +1294,7 @@ class ProcessingStepWidget(_Q_WIDGET_BASE):
             Dialogs.error(
                 self,
                 self.localizer.get_string("message_general_error_title", default="Fehler"),
-                f"Fehler beim Laden der QGIS-Parameter: {exc}",
+                self.localizer.get_string("step4_import_failed", error=str(exc)),
             )
 
     def append_log(self, text: str) -> None:

@@ -9,6 +9,7 @@ import webbrowser
 # Establish the QGIS DLLs before project/update modules load hashlib and SSL.
 from core.app.app_qt.qt_base import APP_NAME, BaseMainWindow, Dialogs, Qt, QtCore, QtGui, QtWidgets, QTimer, app_font, pyqtSignal, qfont_bold, qt_enum
 from core.locales import localizer
+from core.locales.message_translation import translate_message
 from core.app.app_core.project import PROJECT_CONFIG_FILENAME, PROJECT_METADATA_FILENAME, tool_root
 from core.app.app_core.settings import load_app_settings, save_app_settings
 from core.app.app_core.update_checker import check_for_updates, perform_git_pull
@@ -638,7 +639,7 @@ class UrbanActQtMainWindow(BaseMainWindow):
         self._show_step(
             StepId.VISUM,
             step5_widget,
-            f"Visum 2026 Import und Verarbeitung: {project_path}",
+            localizer.get_string("step5_status_opened", project_path=project_path),
         )
 
     def _handle_step5_running_state_changed(self, is_running: bool) -> None:
@@ -812,9 +813,9 @@ class UrbanActQtMainWindow(BaseMainWindow):
         )
 
         if self._last_update_result is not None:
-            initial_msg = self._last_update_result.message
+            initial_msg = translate_message(self._last_update_result.message)
             has_update = self._last_update_result.has_update
-            btn_txt = self._last_update_result.button_text
+            btn_txt = translate_message(self._last_update_result.button_text)
         else:
             initial_msg = localizer.get_string("main_update_checking", default="Prüfe auf Updates...")
             has_update = False
@@ -877,7 +878,7 @@ class UrbanActQtMainWindow(BaseMainWindow):
             self._help_button.setIcon(self.style().standardIcon(QtWidgets.QStyle.SP_DialogHelpButton))
         except Exception:
             pass
-        self._help_button.setToolTip("Hilfe (F1)")
+        self._help_button.setToolTip(localizer.get_string("button_help") + " (F1)")
         self._help_button.setCheckable(True)
         self._help_button.setChecked(self._help_visible)
         self._help_button.setStyleSheet(standard_btn_style)
@@ -1020,11 +1021,11 @@ class UrbanActQtMainWindow(BaseMainWindow):
     def _on_update_check_finished(self, result) -> None:
         self._last_update_result = result
         if getattr(self, "_update_status_label", None) is not None:
-            self._update_status_label.setText(result.message)
+            self._update_status_label.setText(translate_message(result.message))
             if getattr(self, "_btn_git_pull", None) is not None:
                 if result.has_update:
                     if getattr(result, "button_text", ""):
-                        self._btn_git_pull.setText(result.button_text)
+                        self._btn_git_pull.setText(translate_message(result.button_text))
                     self._btn_git_pull.setVisible(True)
                 else:
                     self._btn_git_pull.setVisible(False)
@@ -1039,6 +1040,7 @@ class UrbanActQtMainWindow(BaseMainWindow):
         self._pull_worker.start()
 
     def _on_git_pull_finished(self, success: bool, message: str) -> None:
+        message = translate_message(message)
         if getattr(self, "_btn_git_pull", None) is not None:
             self._btn_git_pull.setEnabled(True)
         if getattr(self, "_update_status_label", None) is not None:

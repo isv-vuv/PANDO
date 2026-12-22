@@ -717,7 +717,7 @@ class GridAreaStepWidget(_Q_WIDGET_BASE):
             projects_dir=workspace_dir,
             localizer=self.localizer,
             dialog_title=self.localizer.get_string("dialog_project_select_grid_title", default="Projekt für Gitter-Import auswählen"),
-            accept_button_text=self.localizer.get_string("dialog_project_select_btn_import", default="Einstellungen übernehmen"),
+            accept_button_text=self.localizer.get_string("dialog_project_select_btn_import_settings", default="Einstellungen übernehmen"),
         )
         exec_fn = getattr(dialog, "exec_", None) or getattr(dialog, "exec", None)
         accepted_code = qt_enum(QtWidgets.QDialog, "Accepted", "DialogCode")
@@ -759,13 +759,13 @@ class GridAreaStepWidget(_Q_WIDGET_BASE):
                 Dialogs.warning(
                     self,
                     self.localizer.get_string("step3_title", default="Schritt 3: Gitter-Definition"),
-                    "Im ausgewählten Projekt wurden keine gespeicherten Gitter-Parameter (Zellengröße / Radius) gefunden.",
+                    self.localizer.get_string("step3_import_no_grid_parameters"),
                 )
         except Exception as exc:
             Dialogs.error(
                 self,
                 self.localizer.get_string("message_general_error_title", default="Fehler"),
-                f"Fehler beim Laden der Gitter-Einstellungen: {exc}",
+                self.localizer.get_string("step3_import_failed", error=str(exc)),
             )
 
     def _parse_radius_km(self, text: str) -> Optional[float]:
@@ -909,7 +909,7 @@ class GridAreaStepWidget(_Q_WIDGET_BASE):
         if selected_geoms and QgsGeometry is not None:
             selected_union = QgsGeometry.unaryUnion(selected_geoms)
 
-        adm2_layer = QgsVectorLayer("Polygon?crs=EPSG:4326", "Außenraum (ADM2)", "memory")
+        adm2_layer = QgsVectorLayer("Polygon?crs=EPSG:4326", self.localizer.get_string("step3_layer_external_area"), "memory")
         provider = adm2_layer.dataProvider()
         provider.addAttributes([QgsField("NAME_2", QVariant.String)])
         adm2_layer.updateFields()

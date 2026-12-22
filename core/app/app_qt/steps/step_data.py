@@ -1581,7 +1581,7 @@ class DataStepWidget(_Q_WIDGET_BASE):
         cum_total_str = format_bytes(cum_total)
         eta_str = format_eta(eta_sec)
         self.pbf_overall_progress_label.setText(
-            f"Gesamt: {cum_dl_str} / {cum_total_str}  —  ETA: {eta_str}"
+            self.localizer.get_string("step2_progress_total", downloaded=cum_dl_str, total=cum_total_str, eta=eta_str)
         )
 
         self._emit_status(
@@ -2063,7 +2063,9 @@ class DataStepWidget(_Q_WIDGET_BASE):
             self.start_pbf_search(force=True)
         else:
             if self.index_status_label:
-                self.index_status_label.setText(f"Index-Aktualisierung fehlgeschlagen: {index_data}")
+                self.index_status_label.setText(
+                    self.localizer.get_string("step2_status_index_update_failed", error=str(index_data))
+                )
 
     def _clear_index_update_worker(self) -> None:
         self._index_update_thread = None

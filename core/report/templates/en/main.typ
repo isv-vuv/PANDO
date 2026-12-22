@@ -80,7 +80,7 @@
 
 #v(180pt)
 
-#align(right)[#text(size: 13pt)[*Date: #datetime.today().display("[day]. [month repr:long] [year]")*]]
+#align(right)[#text(size: 13pt)[*Date: #datetime.today().display("[day padding:none] [month repr:long] [year]")*]]
 
 #v(15pt)
 
