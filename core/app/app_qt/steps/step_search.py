@@ -297,6 +297,7 @@ class SearchStepWidget(_Q_WIDGET_BASE):
                 self.localizer.get_string("step1_warning_empty_city_title", default="Kein Ort eingegeben"),
                 self.localizer.get_string("step1_warning_empty_city_message", default="Bitte geben Sie einen Ortsnamen in das Suchfeld ein."),
             )
+            self.focus_city_input()
             return
         if self.search_requested is not None:
             self.search_requested.emit(city)
@@ -370,7 +371,8 @@ class SearchStepWidget(_Q_WIDGET_BASE):
         ):
             # If focus is on city_input, Return triggers search; otherwise triggers confirm if a location is selected
             if self.city_input is not None and self.city_input.hasFocus():
-                self._request_search()
+                # Open the warning dialog only after this key event has been fully handled.
+                QtCore.QTimer.singleShot(0, self._request_search)
                 return True
             elif has_confirmable_selection(self.selected_location):
                 self._confirm_selection()
