@@ -20,7 +20,8 @@ from core.app.app_core.geofabrik import (
     get_cached_pbf_details,
     clear_pbf_details_cache,
 )
-from core.app.app_core.download_files import check_global_datasets, DEFAULT_BASE_URL
+from core.app.app_core.download_files import DEFAULT_BASE_URL, check_global_datasets, process_downloads
+from core.app.app_core import ghs_pop
 from core.app.app_core.gadm import country_package, download_country, package_layers
 from core.app.app_core.pipeline import resolve_all_iso3_country_codes
 from core.app.app_core.project import (
@@ -411,25 +412,25 @@ class PbfSearchWorker(_Q_OBJECT_BASE):
             self.finished.emit()
 
 
-POP_DATASETS = ("ghs_pop_global.tif",)
-
-
 class PbfDownloadWorker(_Q_OBJECT_BASE):
     # (filename, file_dl, file_total, file_idx, total_files, cum_dl, cum_total)
     # Byte counts use 'object' to avoid 32-bit C++ int overflow for files > 2 GB
     progress_ready = pyqtSignal(str, object, object, int, int, object, object) if pyqtSignal is not None else None
     file_ready = pyqtSignal(str, int, int) if pyqtSignal is not None else None
-    gadm_started = pyqtSignal() if pyqtSignal is not None else None
+    # "GADM" or "GHS-POP", when that part of the download begins
+    stage_started = pyqtSignal(str) if pyqtSignal is not None else None
     error_ready = pyqtSignal(str) if pyqtSignal is not None else None
     finished = pyqtSignal(bool) if pyqtSignal is not None else None
 
-    def __init__(self, jobs: list[dict], project_path: str, data_path: str, gadm_root: Path, gadm_codes: list[str]):
+    def __init__(self, jobs: list[dict], project_path: str, data_path: str, gadm_root: Path, gadm_codes: list[str],
+                 tiles: list[str]):
         super().__init__()
         self.jobs = jobs
         self.project_path = project_path
         self.data_path = data_path
         self.gadm_root = gadm_root
         self.gadm_codes = gadm_codes
+        self.tiles = tiles
         self._stopped = False
 
     def stop(self) -> None:
@@ -453,7 +454,7 @@ class PbfDownloadWorker(_Q_OBJECT_BASE):
                 pbf_success = False
 
         if self.gadm_codes and not self._stopped:
-            self.gadm_started.emit()
+            self.stage_started.emit("GADM")
         for index, code in enumerate(self.gadm_codes, 1):
             if self._stopped:
                 break
@@ -467,6 +468,30 @@ class PbfDownloadWorker(_Q_OBJECT_BASE):
                 self.file_ready.emit(filename, index, len(self.gadm_codes))
             except Exception as exc:
                 errors.append(f"{code}: {exc}")
+
+        if self.tiles and not self._stopped:
+            self.stage_started.emit("GHS-POP")
+        for index, tile in enumerate(self.tiles, 1):
+            if self._stopped:
+                break
+
+            def tile_progress(filename, downloaded, total, _percent):
+                self.progress_ready.emit(filename, downloaded, total, index, len(self.tiles), downloaded, total)
+
+            try:
+                process_downloads(
+                    base_url=DEFAULT_BASE_URL,
+                    output_dir=self.gadm_root,
+                    progress_callback=tile_progress,
+                    cancel_check=lambda: self._stopped,
+                    filenames=(tile,),
+                )
+                if not self._stopped:
+                    self.file_ready.emit(tile, index, len(self.tiles))
+            except Exception as exc:
+                # All tiles come from one server, so the others would fail as well.
+                errors.append(f"GHS-POP: {exc}")
+                break
         if errors and not self._stopped:
             self.error_ready.emit("\n".join(errors))
         self.finished.emit(pbf_success and not self._stopped)
@@ -490,71 +515,6 @@ class PbfVerifyWorker(_Q_OBJECT_BASE):
             self.error_ready.emit(str(exc))
         finally:
             self.finished.emit()
-
-
-class GlobalDataDownloadWorker(_Q_OBJECT_BASE):
-    """Background worker for downloading the global GHS-POP dataset."""
-
-    progress_updated = pyqtSignal(str, int) if pyqtSignal is not None else None
-    # (filename, file_dl, file_total, file_idx, total_files, cum_dl, cum_total)
-    # Byte counts use 'object' to avoid 32-bit C++ int overflow for files > 2 GB
-    detail_progress = pyqtSignal(str, object, object, int, int, object, object) if pyqtSignal is not None else None
-    finished = pyqtSignal(bool, str) if pyqtSignal is not None else None
-
-    def __init__(self, base_url: str, data_root: Path):
-        super().__init__()
-        self.base_url = base_url
-        self.data_root = data_root
-        self._cancelled = False
-
-    def stop(self) -> None:
-        self._cancelled = True
-
-    def run(self) -> None:
-        from core.app.app_core.download_files import process_downloads
-
-        def progress_cb(filename: str, downloaded: int, total: int, percent: float) -> None:
-            if self.progress_updated:
-                if total > 0:
-                    mb_dl = downloaded / (1024 * 1024)
-                    mb_tot = total / (1024 * 1024)
-                    msg = localizer.get_string(
-                        "step2_status_downloading_file_progress",
-                        filename=filename,
-                        percent=f"{percent:.1f}",
-                        mb_dl=f"{mb_dl:.1f}",
-                        mb_tot=f"{mb_tot:.1f}",
-                        default=f"Lade {filename}: {percent:.1f}% ({mb_dl:.1f}/{mb_tot:.1f} MB)"
-                    )
-                else:
-                    msg = localizer.get_string(
-                        "step2_status_downloading_file",
-                        filename=filename,
-                        default=f"Lade {filename}..."
-                    )
-                self.progress_updated.emit(msg, int(percent))
-
-        def detail_cb(filename, file_dl, file_total, file_idx, total_files, cum_dl, cum_total):
-            if self.detail_progress:
-                self.detail_progress.emit(filename, file_dl, file_total, file_idx, total_files, cum_dl, cum_total)
-
-        try:
-            process_downloads(
-                base_url=self.base_url,
-                output_dir=self.data_root,
-                progress_callback=progress_cb,
-                cancel_check=lambda: self._cancelled,
-                detail_progress_callback=detail_cb,
-                filenames=POP_DATASETS,
-            )
-            if self.finished:
-                if self._cancelled:
-                    self.finished.emit(False, localizer.get_string("step2_status_download_cancelled", default="Download abgebrochen."))
-                else:
-                    self.finished.emit(True, localizer.get_string("step2_status_global_data_downloaded", default="GHS-POP wurde heruntergeladen."))
-        except Exception as exc:
-            if self.finished:
-                self.finished.emit(False, str(exc))
 
 
 class IndexUpdateWorker(_Q_OBJECT_BASE):
@@ -621,8 +581,6 @@ class DataStepWidget(_Q_WIDGET_BASE):
         self._download_worker = None
         self._download_active = False
         self._active_download_count = 0
-        self._global_download_thread = None
-        self._global_download_worker = None
         self._index_update_thread = None
         self._index_update_worker = None
 
@@ -650,33 +608,18 @@ class DataStepWidget(_Q_WIDGET_BASE):
         self.pbf_file_progress_bar = None
         self.pbf_file_progress_label = None
         self.pbf_overall_progress_label = None
-        self.global_download_button = None
-        self.global_stop_button = None
-        self.global_browser_button = None
-        self.global_check_button = None
-        self.global_progress_bar = None
-        self.global_file_progress_bar = None
-        self.global_file_progress_label = None
-        self.global_overall_progress_label = None
-        self.global_status_label = None
         self.index_status_label = None
         self.index_update_button = None
-        self.global_box = None
-        self.global_container = None
-        self.global_toggle_btn = None
-        self.pbf_box = None
-        self.pbf_container = None
-        self.pbf_toggle_btn = None
+        self.tile_label = None
+        self.tile_tree = None
         self.next_button = None
         self.interactive_widgets = []
 
         # Download timing state for ETA calculations
-        self._global_download_start_time = None
         self._pbf_download_start_time = None
 
         self._build_ui()
         self._set_project_ready(bool(self.project_path))
-        self.check_global_datasets_status(show_feedback=False)
         self.check_geofabrik_index_freshness()
         if self.project_path:
             self._refresh_selected_tree()
@@ -736,147 +679,34 @@ class DataStepWidget(_Q_WIDGET_BASE):
 
         root_layout.addWidget(info_widget)
 
-        # Scroll Area for Accordion Box 1 & Box 2
+        # Scroll area for small windows
         scroll_area = QtWidgets.QScrollArea(self)
         scroll_area.setWidgetResizable(True)
         scroll_area.setFrameShape(qt_enum(QtWidgets.QFrame, "NoFrame", "Shape"))
 
         scroll_widget = QtWidgets.QWidget(scroll_area)
-        controls_layout = QtWidgets.QVBoxLayout(scroll_widget)
-        controls_layout.setContentsMargins(0, 0, 0, 0)
-        controls_layout.setSpacing(12)
-
-        # -------------------------------------------------------------
-        # Box 1: Bevölkerungsdaten (GHS-POP) - Accordion (1 line collapsed)
-        # -------------------------------------------------------------
-        self.global_box = QtWidgets.QWidget(scroll_widget)
-        global_box_layout = QtWidgets.QVBoxLayout(self.global_box)
-        global_box_layout.setContentsMargins(0, 0, 0, 0)
-        global_box_layout.setSpacing(4)
-
-        self.global_toggle_btn = QtWidgets.QToolButton(self.global_box)
-        self.global_toggle_btn.setText(self.localizer.get_string("step2_accordion_global"))
-        self.global_toggle_btn.setToolButtonStyle(qt_enum(Qt, "ToolButtonTextBesideIcon", "ToolButtonStyle"))
-        self.global_toggle_btn.setArrowType(qt_enum(Qt, "DownArrow", "ArrowType"))
-        self.global_toggle_btn.setFont(app_font(10, qfont_bold()))
-        self.global_toggle_btn.setCursor(qt_enum(Qt, "PointingHandCursor", "CursorShape"))
-        self.global_toggle_btn.setStyleSheet(
-            "QToolButton { border: none; background: transparent; color: #1e293b; padding: 4px 2px; } "
-            "QToolButton:hover { color: #2563eb; }"
-        )
-        self.global_toggle_btn.clicked.connect(self.toggle_global_box)
-        global_box_layout.addWidget(self.global_toggle_btn)
-
-        self.global_container = QtWidgets.QWidget(self.global_box)
-        self.global_container.setMaximumHeight(16777215)
-        global_layout = QtWidgets.QVBoxLayout(self.global_container)
-        global_layout.setContentsMargins(4, 4, 4, 4)
-
-        self.global_status_label = QtWidgets.QLabel(
-            self.localizer.get_string("step2_status_checking_datasets"),
-            self.global_container,
-        )
-        self.global_status_label.setWordWrap(True)
-        global_layout.addWidget(self.global_status_label)
-
-        global_button_row = QtWidgets.QHBoxLayout()
-        self.global_download_button = QtWidgets.QPushButton(
-            self.localizer.get_string("step2_button_download", default="Herunterladen"),
-            self.global_container,
-        )
-        self.global_download_button.clicked.connect(self.start_global_download)
-        global_button_row.addWidget(self.global_download_button)
-
-        self.global_stop_button = QtWidgets.QPushButton(
-            self.localizer.get_string("button_stop_download", default="Stopp"),
-            self.global_container,
-        )
-        self.global_stop_button.clicked.connect(self.stop_global_download)
-        self.global_stop_button.hide()
-        global_button_row.addWidget(self.global_stop_button)
-
-        self.global_browser_button = QtWidgets.QPushButton(
-            self.localizer.get_string("step2_button_open_browser", default="Im Browser öffnen"),
-            self.global_container,
-        )
-        self.global_browser_button.clicked.connect(self.open_global_browser_url)
-        global_button_row.addWidget(self.global_browser_button)
-
-        self.global_check_button = QtWidgets.QPushButton(
-            self.localizer.get_string("step2_button_check_status", default="Status prüfen"),
-            self.global_container,
-        )
-        self.global_check_button.clicked.connect(lambda: self.check_global_datasets_status(show_feedback=True))
-        global_button_row.addWidget(self.global_check_button)
-        global_button_row.addStretch(1)
-        global_layout.addLayout(global_button_row)
-
-        self.global_file_progress_label = QtWidgets.QLabel("", self.global_container)
-        self.global_file_progress_label.setWordWrap(True)
-        global_layout.addWidget(self.global_file_progress_label)
-
-        self.global_file_progress_bar = AnimatedProgressBar(self.global_container)
-        self.global_file_progress_bar.setRange(0, 100)
-        self.global_file_progress_bar.setValue(0)
-        global_layout.addWidget(self.global_file_progress_bar)
-
-        self.global_overall_progress_label = QtWidgets.QLabel("", self.global_container)
-        self.global_overall_progress_label.setWordWrap(True)
-        global_layout.addWidget(self.global_overall_progress_label)
-
-        self.global_progress_bar = AnimatedProgressBar(self.global_container)
-        self.global_progress_bar.setRange(0, 100)
-        self.global_progress_bar.setValue(0)
-        global_layout.addWidget(self.global_progress_bar)
-
-        global_box_layout.addWidget(self.global_container)
-        controls_layout.addWidget(self.global_box)
-
-        # -------------------------------------------------------------
-        # Box 2: OSM-Regionen auswählen & herunterladen (Geofabrik) - Accordion
-        # -------------------------------------------------------------
-        self.pbf_box = QtWidgets.QWidget(scroll_widget)
-        pbf_box_layout = QtWidgets.QVBoxLayout(self.pbf_box)
-        pbf_box_layout.setContentsMargins(0, 0, 0, 0)
-        pbf_box_layout.setSpacing(4)
-
-        self.pbf_toggle_btn = QtWidgets.QToolButton(self.pbf_box)
-        self.pbf_toggle_btn.setText(self.localizer.get_string("step2_accordion_osm"))
-        self.pbf_toggle_btn.setToolButtonStyle(qt_enum(Qt, "ToolButtonTextBesideIcon", "ToolButtonStyle"))
-        self.pbf_toggle_btn.setArrowType(qt_enum(Qt, "DownArrow", "ArrowType"))
-        self.pbf_toggle_btn.setFont(app_font(10, qfont_bold()))
-        self.pbf_toggle_btn.setCursor(qt_enum(Qt, "PointingHandCursor", "CursorShape"))
-        self.pbf_toggle_btn.setStyleSheet(
-            "QToolButton { border: none; background: transparent; color: #1e293b; padding: 4px 2px; } "
-            "QToolButton:hover { color: #2563eb; }"
-        )
-        self.pbf_toggle_btn.clicked.connect(self.toggle_pbf_box)
-        pbf_box_layout.addWidget(self.pbf_toggle_btn)
-
-        self.pbf_container = QtWidgets.QWidget(self.pbf_box)
-        self.pbf_container.setMaximumHeight(16777215)
-        pbf_layout = QtWidgets.QVBoxLayout(self.pbf_container)
+        pbf_layout = QtWidgets.QVBoxLayout(scroll_widget)
         pbf_layout.setContentsMargins(4, 4, 4, 4)
 
         # Single-line control bar: Geofabrik Index controls AND PBF Search Radius controls on 1 line
         index_row = QtWidgets.QHBoxLayout()
         self.index_status_label = QtWidgets.QLabel(
             self.localizer.get_string("step2_status_checking_geofabrik"),
-            self.pbf_container,
+            scroll_widget,
         )
         index_row.addWidget(self.index_status_label)
         self.index_update_button = QtWidgets.QPushButton(
             self.localizer.get_string("step2_button_update_index", default="Index aktualisieren"),
-            self.pbf_container,
+            scroll_widget,
         )
         self.index_update_button.clicked.connect(self.update_geofabrik_index)
         index_row.addWidget(self.index_update_button)
 
         index_row.addSpacing(24)
 
-        radius_label = QtWidgets.QLabel(self.localizer.get_string("step2_label_pbf_search_radius"), self.pbf_container)
+        radius_label = QtWidgets.QLabel(self.localizer.get_string("step2_label_pbf_search_radius"), scroll_widget)
         index_row.addWidget(radius_label)
-        self.radius_slider = QtWidgets.QSlider(qt_enum(Qt, "Horizontal", "Orientation"), self.pbf_container)
+        self.radius_slider = QtWidgets.QSlider(qt_enum(Qt, "Horizontal", "Orientation"), scroll_widget)
         self.radius_slider.setRange(0, len(PBF_RADIUS_PRESETS) - 1)
         self.radius_slider.setSingleStep(1)
         self.radius_slider.setPageStep(1)
@@ -894,26 +724,26 @@ class DataStepWidget(_Q_WIDGET_BASE):
         for index, value in enumerate(PBF_RADIUS_PRESETS):
             if index:
                 labels_layout.addStretch(1)
-            tick = QtWidgets.QLabel(str(value), self.pbf_container)
+            tick = QtWidgets.QLabel(str(value), scroll_widget)
             tick.setFont(app_font(8))
             labels_layout.addWidget(tick)
         presets_layout.addLayout(labels_layout)
         index_row.addLayout(presets_layout)
-        self.radius_edit = QtWidgets.QLineEdit("250", self.pbf_container)
+        self.radius_edit = QtWidgets.QLineEdit("250", scroll_widget)
         self.radius_edit.setMaximumWidth(80)
         index_row.addWidget(self.radius_edit)
         self.radius_slider.valueChanged.connect(self._select_radius_preset)
         self.radius_edit.textChanged.connect(self._sync_radius_slider)
         self.radius_edit.returnPressed.connect(self.start_pbf_search)
-        self.search_button = QtWidgets.QPushButton(self.localizer.get_string("button_update"), self.pbf_container)
+        self.search_button = QtWidgets.QPushButton(self.localizer.get_string("button_update"), scroll_widget)
         self.search_button.clicked.connect(lambda: self.start_pbf_search(force=True))
         index_row.addWidget(self.search_button)
 
         index_row.addStretch(1)
         pbf_layout.addLayout(index_row)
 
-        # Main Box 2 Horizontal Splitter: Left 2/3 (Selection & Tables) | Right 1/3 (Map Preview)
-        pbf_main_splitter = QtWidgets.QSplitter(qt_enum(Qt, "Horizontal", "Orientation"), self.pbf_container)
+        # Horizontal Splitter: Left 2/3 (Selection & Tables) | Right 1/3 (Map Preview)
+        pbf_main_splitter = QtWidgets.QSplitter(qt_enum(Qt, "Horizontal", "Orientation"), scroll_widget)
 
         left_pbf_panel = QtWidgets.QWidget(pbf_main_splitter)
         left_pbf_layout = QtWidgets.QVBoxLayout(left_pbf_panel)
@@ -1023,10 +853,32 @@ class DataStepWidget(_Q_WIDGET_BASE):
         self.splitter.setStretchFactor(2, 5)
         left_pbf_layout.addWidget(self.splitter, 1)
 
+        # GHS-POP tiles needed for the selected regions
+        self.tile_label = QtWidgets.QLabel("", left_pbf_panel)
+        self.tile_label.setFont(app_font(10, qfont_bold()))
+        self.tile_label.setWordWrap(True)
+        left_pbf_layout.addWidget(self.tile_label)
+        self.tile_tree = QtWidgets.QTreeWidget(left_pbf_panel)
+        self.tile_tree.setColumnCount(2)
+        self.tile_tree.setHeaderLabels(
+            [
+                self.localizer.get_string("step2_label_column_tile"),
+                self.localizer.get_string("step2_label_column_availability"),
+            ]
+        )
+        self.tile_tree.setRootIsDecorated(False)
+        self.tile_tree.setStyleSheet(TABLE_VIEW_STYLE)
+        self.tile_tree.setAlternatingRowColors(True)
+        self.tile_tree.header().setStretchLastSection(False)
+        self.tile_tree.header().setSectionResizeMode(0, qt_enum(QtWidgets.QHeaderView, "Stretch", "ResizeMode"))
+        self.tile_tree.header().setSectionResizeMode(1, qt_enum(QtWidgets.QHeaderView, "ResizeToContents", "ResizeMode"))
+        self.tile_tree.setFixedHeight(150)
+        left_pbf_layout.addWidget(self.tile_tree)
+
         # PBF Download Buttons Row
         pbf_button_row = QtWidgets.QHBoxLayout()
         self.download_button = QtWidgets.QPushButton(
-            self.localizer.get_string("step2_button_download_osm_gadm"),
+            self.localizer.get_string("step2_button_download"),
             left_pbf_panel,
         )
         self.download_button.clicked.connect(self.start_download)
@@ -1079,7 +931,7 @@ class DataStepWidget(_Q_WIDGET_BASE):
         self.progress_bar.setValue(0)
         left_pbf_layout.addWidget(self.progress_bar)
 
-        # Right Panel inside Box 2: Map Preview (~1/3 total width) with matching title styling
+        # Right Panel: Map Preview (~1/3 total width) with matching title styling
         right_map_panel = QtWidgets.QWidget(pbf_main_splitter)
         right_map_layout = QtWidgets.QVBoxLayout(right_map_panel)
         right_map_layout.setContentsMargins(0, 0, 0, 0)
@@ -1098,11 +950,7 @@ class DataStepWidget(_Q_WIDGET_BASE):
         pbf_main_splitter.setStretchFactor(1, 33)
         pbf_main_splitter.setSizes([670, 330])
 
-        pbf_layout.addWidget(pbf_main_splitter)
-        pbf_box_layout.addWidget(self.pbf_container)
-
-        controls_layout.addWidget(self.pbf_box)
-        controls_layout.addStretch(1)
+        pbf_layout.addWidget(pbf_main_splitter, 1)
 
         scroll_area.setWidget(scroll_widget)
         root_layout.addWidget(scroll_area, 1)
@@ -1124,49 +972,9 @@ class DataStepWidget(_Q_WIDGET_BASE):
             self.download_button,
             self.browser_button,
             self.check_button,
-            self.global_download_button,
-            self.global_browser_button,
-            self.global_check_button,
             self.index_update_button,
         ]
         self._update_total_size()
-
-    def _set_accordion_collapsed(self, container, toggle_btn, locale_key) -> None:
-        """Collapse one accordion section to zero height and update its button text and arrow."""
-        container.setMaximumHeight(0)
-        container.setVisible(False)
-        toggle_btn.setArrowType(qt_enum(Qt, "RightArrow", "ArrowType"))
-        toggle_btn.setText(self.localizer.get_string(locale_key))
-
-    def toggle_global_box(self) -> None:
-        visible = not self.global_container.isVisible()
-        if visible:
-            self.global_container.setMaximumHeight(16777215)
-            self.global_container.setVisible(True)
-            self.global_toggle_btn.setArrowType(qt_enum(Qt, "DownArrow", "ArrowType"))
-            self._set_accordion_collapsed(self.pbf_container, self.pbf_toggle_btn, "step2_accordion_osm")
-        else:
-            self.global_container.setMaximumHeight(0)
-            self.global_container.setVisible(False)
-            self.global_toggle_btn.setArrowType(qt_enum(Qt, "RightArrow", "ArrowType"))
-        self.global_toggle_btn.setText(self.localizer.get_string("step2_accordion_global"))
-        self.global_box.adjustSize()
-        self.pbf_box.adjustSize()
-
-    def toggle_pbf_box(self) -> None:
-        visible = not self.pbf_container.isVisible()
-        if visible:
-            self.pbf_container.setMaximumHeight(16777215)
-            self.pbf_container.setVisible(True)
-            self.pbf_toggle_btn.setArrowType(qt_enum(Qt, "DownArrow", "ArrowType"))
-            self._set_accordion_collapsed(self.global_container, self.global_toggle_btn, "step2_accordion_global")
-        else:
-            self.pbf_container.setMaximumHeight(0)
-            self.pbf_container.setVisible(False)
-            self.pbf_toggle_btn.setArrowType(qt_enum(Qt, "RightArrow", "ArrowType"))
-        self.pbf_toggle_btn.setText(self.localizer.get_string("step2_accordion_osm"))
-        self.global_box.adjustSize()
-        self.pbf_box.adjustSize()
 
     def create_project_directory(self) -> None:
         Dialogs.warning(
@@ -1192,8 +1000,6 @@ class DataStepWidget(_Q_WIDGET_BASE):
         self.open_project_button.setEnabled(ready)
         for widget in self.interactive_widgets:
             widget.setEnabled(ready)
-        if self.global_download_button:
-            self.global_download_button.setEnabled(True)
         if ready and self.project_path:
             self.project_label.setText(
                 self.localizer.get_string("step2_label_project_dir_set", path=os.path.normpath(self.project_path))
@@ -1317,7 +1123,7 @@ class DataStepWidget(_Q_WIDGET_BASE):
             try:
                 self._download_worker.stop()
                 self._download_worker.progress_ready.disconnect()
-                self._download_worker.gadm_started.disconnect()
+                self._download_worker.stage_started.disconnect()
                 self._download_worker.file_ready.disconnect()
                 self._download_worker.error_ready.disconnect()
             except Exception:
@@ -1333,25 +1139,6 @@ class DataStepWidget(_Q_WIDGET_BASE):
                 pass
             self._download_thread = None
             self._download_worker = None
-
-        if self._global_download_worker is not None:
-            try:
-                self._global_download_worker.stop()
-                self._global_download_worker.progress_updated.disconnect()
-                self._global_download_worker.detail_progress.disconnect()
-            except Exception:
-                pass
-        if self._global_download_thread is not None:
-            try:
-                self._global_download_thread.quit()
-                self._global_download_thread.wait(100)
-                if getattr(self._global_download_thread, "isRunning", lambda: False)():
-                    self._global_download_thread.requestInterruption()
-                    self._global_download_thread.setParent(None)
-            except Exception:
-                pass
-            self._global_download_thread = None
-            self._global_download_worker = None
 
         if self._index_update_worker is not None:
             try:
@@ -1599,6 +1386,7 @@ class DataStepWidget(_Q_WIDGET_BASE):
             self.selected_tree.addTopLevelItem(item)
         self._update_selected_availability()
         self._update_total_size()
+        self._update_next_button_state()
 
     def add_selected_region(self) -> None:
         item = self.available_tree.currentItem()
@@ -1680,7 +1468,8 @@ class DataStepWidget(_Q_WIDGET_BASE):
 
         pending = pending_pbf_download_jobs(self.download_jobs, self._last_verification)
         gadm_root, gadm_codes, unresolved = self._gadm_selection_status()
-        if not pending and not gadm_codes:
+        tiles = self._missing_tiles(self._tile_status())
+        if not pending and not gadm_codes and not tiles:
             if unresolved:
                 self._warn_gadm_coverage()
             self.check_pbf_files(show_feedback=True, force=True)
@@ -1707,11 +1496,11 @@ class DataStepWidget(_Q_WIDGET_BASE):
         self._emit_status(self.localizer.get_string("step2_status_preparing_download"))
 
         self._download_thread = QtCore.QThread()
-        self._download_worker = PbfDownloadWorker(pending, self.project_path, self.data_path, gadm_root, gadm_codes)
+        self._download_worker = PbfDownloadWorker(pending, self.project_path, self.data_path, gadm_root, gadm_codes, tiles)
         self._download_worker.moveToThread(self._download_thread)
         self._download_thread.started.connect(self._download_worker.run)
         self._download_worker.progress_ready.connect(self._handle_download_progress)
-        self._download_worker.gadm_started.connect(self._show_gadm_download_started)
+        self._download_worker.stage_started.connect(self._show_download_stage)
         self._download_worker.file_ready.connect(self._handle_download_file_ready)
         self._download_worker.error_ready.connect(self._show_download_error)
         self._download_worker.finished.connect(self._handle_download_finished)
@@ -1728,13 +1517,15 @@ class DataStepWidget(_Q_WIDGET_BASE):
             self.pbf_file_progress_bar.stop_animation()
             self._emit_status(self.localizer.get_string("status_stopping_download", default="Breche Download ab..."))
 
-    def _show_gadm_download_started(self) -> None:
+    def _show_download_stage(self, stage: str) -> None:
         self._pbf_download_start_time = time.monotonic()
         self.progress_bar.setValue(0)
         self.pbf_file_progress_bar.setValue(0)
         self.pbf_file_progress_label.clear()
         self.pbf_overall_progress_label.clear()
-        self.gadm_download_status_label.setText(self.localizer.get_string("step2_gadm_download_running"))
+        self.gadm_download_status_label.setText(self.localizer.get_string(
+            "step2_gadm_download_running" if stage == "GADM" else "step2_tile_download_running"
+        ))
 
     def _handle_download_progress(
         self, filename: str, file_dl: int, file_total: int,
@@ -1749,7 +1540,7 @@ class DataStepWidget(_Q_WIDGET_BASE):
 
         file_dl_str = format_bytes(file_dl)
         file_total_str = format_bytes(file_total)
-        stage = "GADM" if filename.endswith(".gpkg") else "OSM"
+        stage = "GADM" if filename.endswith(".gpkg") else "GHS-POP" if filename.endswith(".tif") else "OSM"
         self.pbf_file_progress_label.setText(
             self.localizer.get_string(
                 "step2_download_file_progress",
@@ -1758,13 +1549,16 @@ class DataStepWidget(_Q_WIDGET_BASE):
             )
         )
 
-        if stage == "GADM":
+        if stage != "OSM":
             overall_pct = int((file_index - 1 + file_pct / 100) * 100 / total_files)
             self.progress_bar.setValue(overall_pct)
             self.pbf_overall_progress_label.setText(
-                self.localizer.get_string("step2_gadm_package_progress", index=file_index, count=total_files)
+                self.localizer.get_string(
+                    "step2_gadm_package_progress" if stage == "GADM" else "step2_tile_progress",
+                    index=file_index, count=total_files,
+                )
             )
-            self._emit_status(f"GADM · {file_index}/{total_files} · {overall_pct}%")
+            self._emit_status(f"{stage} · {file_index}/{total_files} · {overall_pct}%")
             return
 
         # Overall progress
@@ -1798,6 +1592,8 @@ class DataStepWidget(_Q_WIDGET_BASE):
         self.pbf_file_progress_bar.setValue(100)
         if filename.endswith(".gpkg"):
             self._update_selected_availability()
+        elif filename.endswith(".tif"):
+            self._refresh_tile_tree(self._tile_status())
         self._emit_status(
             self.localizer.get_string(
                 "step2_status_file_complete",
@@ -1825,10 +1621,19 @@ class DataStepWidget(_Q_WIDGET_BASE):
             self.pbf_file_progress_bar.setValue(100)
             self.pbf_file_progress_label.setText("")
             _, gadm_missing, gadm_unresolved = self._gadm_selection_status()
+            tile_status = self._tile_status()
+            tiles_missing = self._missing_tiles(tile_status)
+            notes = []
+            if gadm_missing or gadm_unresolved:
+                notes.append(self.localizer.get_string(
+                    "step2_gadm_warning", regions=", ".join(gadm_missing + gadm_unresolved)
+                ))
+            if tiles_missing:
+                notes.append(self.localizer.get_string(
+                    "step2_status_global_tiles_missing", missing=len(tiles_missing), total=len(tile_status)
+                ))
             self.pbf_overall_progress_label.setText(
-                self.localizer.get_string("step2_gadm_warning", regions=", ".join(gadm_missing + gadm_unresolved))
-                if gadm_missing or gadm_unresolved
-                else self.localizer.get_string("step2_combined_download_complete")
+                "\n".join(notes) or self.localizer.get_string("step2_combined_download_complete")
             )
             self.check_pbf_files(show_feedback=False, force=True)
         else:
@@ -1849,6 +1654,8 @@ class DataStepWidget(_Q_WIDGET_BASE):
             url = job.get("url")
             if url:
                 webbrowser.open(url)
+        if self._missing_tiles(self._tile_status()):
+            webbrowser.open(DEFAULT_BASE_URL)
 
     def _update_total_size(self) -> None:
         """Update the footer label below the selected_tree with the total GB value."""
@@ -2089,199 +1896,72 @@ class DataStepWidget(_Q_WIDGET_BASE):
         if getattr(self, "status_changed", None) is not None:
             self.status_changed.emit(message)
 
-    def check_global_datasets_status(self, show_feedback: bool = False) -> None:
-        data_root = Path(tool_root()) / "core" / "data"
-        status_dict = check_global_datasets(data_root, filenames=POP_DATASETS)
-        missing = [info["filename"] for info in status_dict.values() if not info["exists"]]
+    def _tile_status(self) -> dict[str, dict]:
+        """Return the local status of the GHS-POP tiles needed for the selected OSM regions."""
+        root = Path(tool_root())
+        tiles = ghs_pop.required_tiles(root, {"download_jobs": self.download_jobs})
+        return check_global_datasets(root / "core" / "data", filenames=tiles)
 
-        if not missing:
-            msg = self.localizer.get_string(
-                "step2_status_global_data_all_present",
-                default="GHS-POP ist vorhanden."
-            )
-            if self.global_status_label:
-                self.global_status_label.setText(f"Status: {msg}")
-            if self.global_progress_bar:
-                self.global_progress_bar.setValue(100)
-            if self.global_toggle_btn:
-                self.global_toggle_btn.setArrowType(qt_enum(Qt, "RightArrow", "ArrowType"))
-                self.global_toggle_btn.setText(self.localizer.get_string('step2_accordion_global_full', default='Bevölkerungsdaten (GHS-POP) [vorhanden]'))
-            if self.global_container:
-                self.global_container.hide()
-            if self.pbf_container:
-                self.pbf_container.show()
-            if self.pbf_toggle_btn:
-                self.pbf_toggle_btn.setArrowType(qt_enum(Qt, "DownArrow", "ArrowType"))
-                self.pbf_toggle_btn.setText(self.localizer.get_string('step2_accordion_osm', default='OSM und GADM'))
-            if show_feedback:
-                Dialogs.info(self, self.localizer.get_string("step2_dialog_global_status_title", default="GHS-POP-Status"), msg)
-        else:
-            present_count = len(status_dict) - len(missing)
-            pct = int((present_count / float(len(status_dict))) * 100) if status_dict else 0
-            if self.global_progress_bar:
-                self.global_progress_bar.setValue(pct)
-            missing_str = ", ".join(missing)
-            msg = self.localizer.get_string(
-                "step2_status_global_data_missing",
-                missing=missing_str,
-                default=f"{len(missing)} Datensätze fehlen ({missing_str})"
-            )
-            if self.global_status_label:
-                self.global_status_label.setText(f"Status: {msg}")
-            if self.global_toggle_btn:
-                self.global_toggle_btn.setArrowType(qt_enum(Qt, "DownArrow", "ArrowType"))
-                self.global_toggle_btn.setText(self.localizer.get_string('step2_accordion_global_partial', present_count=present_count, default='Bevölkerungsdaten (GHS-POP) [fehlt]'))
-            if self.global_container:
-                self.global_container.show()
-            if show_feedback:
-                Dialogs.warning(self, self.localizer.get_string("step2_dialog_global_status_title", default="GHS-POP-Status"), msg)
-        self._update_next_button_state()
+    @staticmethod
+    def _missing_tiles(status: dict[str, dict]) -> list[str]:
+        return [name for name, info in status.items() if not info["exists"]]
 
-    def start_global_download(self) -> None:
-        if self._global_download_thread is not None:
+    @staticmethod
+    def _has_global_raster() -> bool:
+        """Return whether a global raster can replace missing tiles."""
+        status = check_global_datasets(Path(tool_root()) / "core" / "data", filenames=(ghs_pop.GLOBAL_RASTER,))
+        return all(info["exists"] for info in status.values())
+
+    def _refresh_tile_tree(self, status: dict[str, dict]) -> None:
+        if getattr(self, "tile_tree", None) is None:
             return
-
-        data_root = Path(tool_root()) / "core" / "data"
-        self._global_download_start_time = time.monotonic()
-        if self.global_download_button:
-            self.global_download_button.setEnabled(False)
-        if self.global_stop_button:
-            self.global_stop_button.show()
-        if self.global_progress_bar:
-            self.global_progress_bar.setValue(0)
-            self.global_progress_bar.start_animation()
-        if self.global_file_progress_bar:
-            self.global_file_progress_bar.setValue(0)
-            self.global_file_progress_bar.start_animation()
-        if self.global_file_progress_label:
-            self.global_file_progress_label.setText("")
-        if self.global_overall_progress_label:
-            self.global_overall_progress_label.setText("")
-        if self.global_status_label:
-            self.global_status_label.setText(self.localizer.get_string("step2_status_preparing_download", default="GHS-POP-Download wird gestartet..."))
-
-        self._global_download_thread = QtCore.QThread()
-        self._global_download_worker = GlobalDataDownloadWorker(DEFAULT_BASE_URL, data_root)
-        self._global_download_worker.moveToThread(self._global_download_thread)
-        self._global_download_thread.started.connect(self._global_download_worker.run)
-        self._global_download_worker.progress_updated.connect(self._handle_global_download_progress)
-        self._global_download_worker.detail_progress.connect(self._handle_global_detail_progress)
-        self._global_download_worker.finished.connect(self._handle_global_download_finished)
-        self._global_download_worker.finished.connect(self._global_download_thread.quit)
-        self._global_download_worker.finished.connect(self._global_download_worker.deleteLater)
-        self._global_download_thread.finished.connect(self._global_download_thread.deleteLater)
-        self._global_download_thread.finished.connect(self._clear_global_download_worker)
-        self._global_download_thread.start()
-
-    def _handle_global_download_progress(self, msg: str, percent: int) -> None:
-        if self.global_status_label:
-            self.global_status_label.setText(msg)
-
-    def _handle_global_detail_progress(
-        self, filename: str, file_dl: int, file_total: int,
-        file_index: int, total_files: int, cum_dl: int, cum_total: int,
-    ) -> None:
-        # Per-file progress
-        if file_total > 0:
-            file_pct = min(100, max(0, int((file_dl / file_total) * 100)))
+        missing = self._missing_tiles(status)
+        if not status:
+            text = self.localizer.get_string("step2_tiles_select_regions")
         else:
-            file_pct = 0
-        if self.global_file_progress_bar:
-            self.global_file_progress_bar.setValue(file_pct)
-
-        file_dl_str = format_bytes(file_dl)
-        file_total_str = format_bytes(file_total)
-        if self.global_file_progress_label:
-            self.global_file_progress_label.setText(
-                f"Datei {file_index}/{total_files}: {filename}  —  {file_dl_str} / {file_total_str}"
+            text = self.localizer.get_string(
+                "step2_tiles_summary", available=len(status) - len(missing), total=len(status)
             )
+        self.tile_label.setText(text)
+        missing_key = "step2_tile_global_fallback" if missing and self._has_global_raster() else "step2_availability_download"
+        rows = [
+            (name, self.localizer.get_string("step2_availability_offline" if info["exists"] else missing_key))
+            for name, info in status.items()
+        ]
+        shown = [
+            (item.text(0), item.text(1))
+            for item in map(self.tile_tree.topLevelItem, range(self.tile_tree.topLevelItemCount()))
+        ]
+        if rows != shown:
+            self.tile_tree.clear()
+            self.tile_tree.addTopLevelItems([QtWidgets.QTreeWidgetItem(list(row)) for row in rows])
 
-        # Overall progress
-        if cum_total > 0:
-            overall_pct = min(100, max(0, int((cum_dl / cum_total) * 100)))
+    def _update_download_button(self, kinds: list[str]) -> None:
+        """Name the kinds of files that the button downloads."""
+        checking = self._last_verification is None and getattr(self, "_verify_thread", None) is not None
+        if not self.download_jobs:
+            text = self.localizer.get_string("step2_button_download")
+        elif checking:
+            text = self.localizer.get_string("step2_availability_checking")
+        elif not kinds:
+            text = self.localizer.get_string("step2_button_all_offline")
         else:
-            overall_pct = 0
-        if self.global_progress_bar:
-            self.global_progress_bar.setValue(overall_pct)
-
-        # ETA calculation
-        elapsed = time.monotonic() - self._global_download_start_time if self._global_download_start_time else 0
-        if elapsed > 0.5 and cum_dl > 0:
-            speed = cum_dl / elapsed
-            remaining = cum_total - cum_dl
-            eta_sec = remaining / speed if speed > 0 else None
-        else:
-            eta_sec = None
-
-        cum_dl_str = format_bytes(cum_dl)
-        cum_total_str = format_bytes(cum_total)
-        eta_str = format_eta(eta_sec)
-        if self.global_overall_progress_label:
-            self.global_overall_progress_label.setText(
-                f"Gesamt: {cum_dl_str} / {cum_total_str}  —  ETA: {eta_str}"
+            listed = ", ".join(kinds[:-1])
+            text = self.localizer.get_string(
+                "step2_button_download_kinds",
+                kinds=f"{listed} {self.localizer.get_string('step2_list_and')} {kinds[-1]}" if listed else kinds[-1],
             )
-
-    def _handle_global_download_finished(self, success: bool, message: str) -> None:
-        self._global_download_start_time = None
-        if self.global_progress_bar:
-            self.global_progress_bar.stop_animation()
-        if self.global_file_progress_bar:
-            self.global_file_progress_bar.stop_animation()
-        if self.global_download_button:
-            self.global_download_button.setEnabled(True)
-        if self.global_stop_button:
-            self.global_stop_button.hide()
-
-        if success:
-            if self.global_progress_bar:
-                self.global_progress_bar.setValue(100)
-            if self.global_file_progress_bar:
-                self.global_file_progress_bar.setValue(100)
-            if self.global_file_progress_label:
-                self.global_file_progress_label.setText("")
-            if self.global_overall_progress_label:
-                self.global_overall_progress_label.setText(
-                    self.localizer.get_string(
-                        "step2_status_all_downloads_complete",
-                        total_files=5,
-                        default="Alle 5 Downloads abgeschlossen.",
-                    )
-                )
-            if self.global_status_label:
-                self.global_status_label.setText(self.localizer.get_string("step2_status_global_complete", default="GHS-POP ist vorhanden."))
-        else:
-            if self.global_status_label:
-                self.global_status_label.setText(self.localizer.get_string("step2_status_download_finished_msg", message=message, default=f"Download beendet: {message}"))
-            Dialogs.warning(self, self.localizer.get_string("step2_dialog_global_download_title", default="GHS-POP herunterladen"), message)
-        self.check_global_datasets_status(show_feedback=False)
-
-    def stop_global_download(self) -> None:
-        if self._global_download_worker:
-            self._global_download_worker.stop()
-            if self.global_progress_bar:
-                self.global_progress_bar.stop_animation()
-            if self.global_file_progress_bar:
-                self.global_file_progress_bar.stop_animation()
-            if self.global_status_label:
-                self.global_status_label.setText(self.localizer.get_string("step2_status_cancelling", default="Breche Download ab..."))
-
-    def _clear_global_download_worker(self) -> None:
-        if self.global_progress_bar:
-            self.global_progress_bar.stop_animation()
-        if self.global_file_progress_bar:
-            self.global_file_progress_bar.stop_animation()
-        self._global_download_thread = None
-        self._global_download_worker = None
-
-    def open_global_browser_url(self) -> None:
-        webbrowser.open(DEFAULT_BASE_URL)
+        self.download_button.setText(text)
+        if not kinds or checking:
+            self.download_button.setEnabled(False)
 
     def _update_next_button_state(self) -> None:
         pbf_ready = bool(self._last_verification and getattr(self._last_verification, "all_found", False))
 
-        data_root = Path(tool_root()) / "core" / "data"
-        status_dict = check_global_datasets(data_root, filenames=POP_DATASETS)
-        global_ready = all(info["exists"] for info in status_dict.values())
+        tile_status = self._tile_status()
+        tiles_missing = self._missing_tiles(tile_status)
+        self._refresh_tile_tree(tile_status)
+        global_ready = bool(tile_status) and (not tiles_missing or self._has_global_raster())
 
         ready = pbf_ready and global_ready and not getattr(self, "_download_active", False)
         missing_key = (
@@ -2298,10 +1978,16 @@ class DataStepWidget(_Q_WIDGET_BASE):
             "QPushButton:enabled:pressed { background-color: #86efac; }"
         )
         _, gadm_missing, gadm_unresolved = self._gadm_selection_status()
-        for name, needed in (("download_button", not pbf_ready or bool(gadm_missing)), ("global_download_button", not global_ready)):
-            button = getattr(self, name, None)
-            if button is not None:
-                button.setStyleSheet(download_style if needed else "")
+        kinds = []
+        if self.download_jobs and pending_pbf_download_jobs(self.download_jobs, self._last_verification):
+            kinds.append("OSM")
+        if gadm_missing:
+            kinds.append("GADM")
+        if tiles_missing:
+            kinds.append("GHS-POP")
+        if getattr(self, "download_button", None) is not None:
+            self.download_button.setStyleSheet(download_style if kinds else "")
+            self._update_download_button(kinds)
         if self.readiness_changed is not None:
             self.readiness_changed.emit(ready)
         if self.next_button:

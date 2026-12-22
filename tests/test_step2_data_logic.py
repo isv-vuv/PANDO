@@ -1,6 +1,7 @@
 from datetime import date
 from types import SimpleNamespace
 import os
+from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -8,6 +9,7 @@ from unittest.mock import patch
 from core.app.app_core.project import PbfVerification, verify_pbf_files, pending_pbf_download_jobs
 from core.app.app_qt.qt_base import QtWidgets
 from core.app.app_qt.steps.step2_data import (
+    PbfDownloadWorker,
     PbfSearchWorker,
     Step2DataWidget,
     availability_for_job,
@@ -58,13 +60,19 @@ class Step2DataLogicTests(unittest.TestCase):
         for pbf_ready, global_ready in ((False, False), (False, True), (True, False), (True, True)):
             with self.subTest(pbf_ready=pbf_ready, global_ready=global_ready):
                 widget = self._widget_without_qt_init()
-                widget._last_verification = SimpleNamespace(all_found=pbf_ready)
+                widget._last_verification = SimpleNamespace(
+                    all_found=pbf_ready,
+                    found_names=["baden-wuerttemberg-latest.osm.pbf"] if pbf_ready else [],
+                )
                 styles = {}
-                widget.download_button = SimpleNamespace(setStyleSheet=lambda style: styles.update(pbf=style))
-                widget.global_download_button = SimpleNamespace(setStyleSheet=lambda style: styles.update(global_data=style))
+                texts = []
+                widget.download_button = SimpleNamespace(
+                    setStyleSheet=lambda style: styles.update(button=style), setText=texts.append, setEnabled=lambda enabled: None
+                )
+                widget.localizer = SimpleNamespace(get_string=lambda key, **kw: kw.get("kinds", key))
                 widget._emit_status = lambda message: None
                 widget._gadm_selection_status = lambda: (None, [], [])
-                with patch("core.app.app_qt.steps.step_data.check_global_datasets", return_value={"data": {"exists": global_ready}}):
+                with patch("core.app.app_qt.steps.step_data.check_global_datasets", return_value={"tile.tif": {"exists": global_ready}}):
                     widget._update_next_button_state()
                 expected_hint = (
                     "step2_download_required_both" if not pbf_ready and not global_ready
@@ -74,8 +82,13 @@ class Step2DataLogicTests(unittest.TestCase):
                 )
                 self.assertEqual(widget.download_requirement_text, expected_hint)
                 self.assertEqual(widget.next_button.enabled, pbf_ready and global_ready)
-                self.assertEqual(bool(styles["pbf"]), not pbf_ready)
-                self.assertEqual(bool(styles["global_data"]), not global_ready)
+                self.assertEqual(bool(styles["button"]), not (pbf_ready and global_ready))
+                self.assertEqual(texts[-1], (
+                    "OSM step2_list_and GHS-POP" if not pbf_ready and not global_ready
+                    else "GHS-POP" if not global_ready
+                    else "OSM" if not pbf_ready
+                    else "step2_button_all_offline"
+                ))
 
     def test_forced_check_does_not_reuse_cached_missing_result(self):
         widget = self._widget_without_qt_init()
@@ -93,7 +106,7 @@ class Step2DataLogicTests(unittest.TestCase):
 
     def test_cached_result_is_still_reused_for_unchanged_automatic_check(self):
         widget = self._widget_without_qt_init()
-        cached = SimpleNamespace(all_found=True)
+        cached = SimpleNamespace(all_found=True, found_names=["baden-wuerttemberg-latest.osm.pbf"])
         widget._last_verification = cached
         widget._last_verified_job_key = widget._job_key()
         starts = []
@@ -107,7 +120,10 @@ class Step2DataLogicTests(unittest.TestCase):
 
     def test_cached_successful_verification_emits_confirmed_payload_when_confirm_after_is_true(self):
         widget = self._widget_without_qt_init()
-        cached = SimpleNamespace(all_found=True, user_pbf_path="/tmp/test.osm.pbf", found_files=["/tmp/test.osm.pbf"])
+        cached = SimpleNamespace(
+            all_found=True, user_pbf_path="/tmp/test.osm.pbf", found_files=["/tmp/test.osm.pbf"],
+            found_names=["baden-wuerttemberg-latest.osm.pbf"],
+        )
         widget._last_verification = cached
         widget._last_verified_job_key = widget._job_key()
         widget._update_selected_availability = lambda: None
@@ -265,12 +281,25 @@ class Step2DataLogicTests(unittest.TestCase):
         widget = self._widget_without_qt_init()
         widget._last_verification = SimpleNamespace(all_found=True, found_names=["baden-wuerttemberg-latest.osm.pbf"])
         widget._gadm_selection_status = lambda: (None, [], [])
+        widget._tile_status = lambda: {}
         checked = []
         widget.check_pbf_files = lambda **kwargs: checked.append(kwargs)
 
         widget.start_download()
 
         self.assertEqual(checked, [{"show_feedback": True, "force": True}])
+
+    def test_download_worker_downloads_osm_gadm_and_tiles(self):
+        calls = []
+        finished = []
+        with patch("core.app.app_qt.steps.step_data.download_pbf_jobs", side_effect=lambda *a, **k: calls.append("OSM") or True), \
+                patch("core.app.app_qt.steps.step_data.download_country", side_effect=lambda root, code, **k: calls.append(code)), \
+                patch("core.app.app_qt.steps.step_data.process_downloads", side_effect=lambda **k: calls.extend(k["filenames"])):
+            worker = PbfDownloadWorker([{}], "/tmp/project", "/tmp/data", Path("/tmp/data"), ["DEU"], ["a.tif", "b.tif"])
+            worker.finished.connect(finished.append)
+            worker.run()
+        self.assertEqual(calls, ["OSM", "DEU", "a.tif", "b.tif"])
+        self.assertEqual(finished, [True])
 
     def test_download_finished_formats_all_downloads_complete_without_placeholder_error(self):
         from core.locales.localizer import _Localizer

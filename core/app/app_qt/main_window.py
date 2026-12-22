@@ -414,7 +414,7 @@ class UrbanActQtMainWindow(BaseMainWindow):
         if getattr(widget, "process", None) is not None:
             return True
         for name in ("_thread", "_search_thread", "_verify_thread", "_download_thread",
-                     "_global_download_thread", "_index_update_thread"):
+                     "_index_update_thread"):
             thread = getattr(widget, name, None)
             if thread is not None and thread.isRunning():
                 return True

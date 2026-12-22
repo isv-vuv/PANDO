@@ -67,7 +67,7 @@ class Step3DataLogicTests(unittest.TestCase):
 
     def test_cached_result_is_still_reused_for_unchanged_automatic_check(self):
         widget = self._widget_without_qt_init()
-        cached = SimpleNamespace(all_found=True)
+        cached = SimpleNamespace(all_found=True, found_names=["baden-wuerttemberg-latest.osm.pbf"])
         widget._last_verification = cached
         widget._last_verified_job_key = widget._job_key()
         starts = []
@@ -81,7 +81,10 @@ class Step3DataLogicTests(unittest.TestCase):
 
     def test_cached_successful_verification_emits_confirmed_payload_when_confirm_after_is_true(self):
         widget = self._widget_without_qt_init()
-        cached = SimpleNamespace(all_found=True, user_pbf_path="/tmp/test.osm.pbf", found_files=["/tmp/test.osm.pbf"])
+        cached = SimpleNamespace(
+            all_found=True, user_pbf_path="/tmp/test.osm.pbf", found_files=["/tmp/test.osm.pbf"],
+            found_names=["baden-wuerttemberg-latest.osm.pbf"],
+        )
         widget._last_verification = cached
         widget._last_verified_job_key = widget._job_key()
         widget._update_selected_availability = lambda: None
@@ -221,6 +224,7 @@ class Step3DataLogicTests(unittest.TestCase):
         widget = self._widget_without_qt_init()
         widget._last_verification = SimpleNamespace(all_found=True, found_names=["baden-wuerttemberg-latest.osm.pbf"])
         widget._gadm_selection_status = lambda: (None, [], [])
+        widget._tile_status = lambda: {}
         checked = []
         widget.check_pbf_files = lambda **kwargs: checked.append(kwargs)
 
