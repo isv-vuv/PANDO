@@ -5,7 +5,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Mapping, Optional
 from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
 
@@ -22,6 +22,38 @@ def get_geofabrik_index_info(index_path: str | Path) -> dict:
     age_days = round((time.time() - mtime) / (24 * 3600), 1)
     mtime_str = datetime.datetime.fromtimestamp(mtime).strftime("%d.%m.%Y")
     return {"exists": True, "age_days": age_days, "mtime_str": mtime_str}
+
+
+def region_filename(reference: Mapping) -> str:
+    """Return the PBF name of a selected region without download date and version suffix."""
+    from core.app.app_core.project import normalize_pbf_name
+
+    return normalize_pbf_name(str(reference.get("filename") or Path(str(reference.get("path") or "")).name))
+
+
+def find_region_features(features: list[dict], reference: Mapping) -> list[dict]:
+    """Return the index entries of a selected region, compared by whole names only.
+
+    The OSM id decides, then the download URL, then the file name. File names alone can be
+    ambiguous: Georgia exists in Europe and in the USA.
+    """
+    from core.app.app_core.project import normalize_pbf_name
+
+    def index_keys(feature):
+        properties = feature.get("properties") or {}
+        url = (properties.get("urls") or {}).get("pbf") or ""
+        return properties.get("id"), url, normalize_pbf_name(url.rsplit("/", 1)[-1])
+
+    wanted_keys = (reference.get("osm_id") or reference.get("id"), reference.get("url"), region_filename(reference))
+    for position, wanted in enumerate(wanted_keys):
+        if wanted:
+            matches = [
+                feature for feature in features
+                if feature.get("geometry") and index_keys(feature)[position] == wanted
+            ]
+            if matches:
+                return matches
+    return []
 
 
 def download_geofabrik_index(

@@ -14,6 +14,7 @@ from threading import Event
 from typing import Any, Callable, Mapping, Optional
 
 from core.app.app_core.geo import get_utm_epsg
+from core.app.app_core.geofabrik import find_region_features, region_filename
 from core.app.app_core.grid import restore_grid_geometries
 from core.app.app_core.location import get_alpha2_code
 from core.app.app_core.model_pipeline import (
@@ -507,95 +508,52 @@ def get_osm_download_geometry(
     log_fn=print,
 ) -> tuple[Optional[object], Optional[tuple[float, float, float, float]]]:
     """Retrieve union polygon geometry and bbox of selected Geofabrik OSM download regions."""
-    import json
-    import re
-    from pathlib import Path
     from shapely.geometry import shape
     from shapely.ops import unary_union
+    from shapely.validation import make_valid
 
-    project_path = Path(project_path)
     index_path = Path(tool_root()) / "core" / "data" / "osm" / "geofabrik-index.json"
     if not index_path.is_file():
         return None, None
 
-    pbf_targets = set()
-    if step_data:
-        refs = step_data.get("pbf_references") or step_data.get("download_jobs") or []
-        for ref in refs:
-            if isinstance(ref, dict):
-                for k in ("osm_id", "id", "filename", "name", "url"):
-                    val = ref.get(k)
-                    if val and isinstance(val, str):
-                        pbf_targets.add(val)
-                urls = ref.get("urls")
-                if isinstance(urls, dict):
-                    pbf_url = urls.get("pbf")
-                    if pbf_url and isinstance(pbf_url, str):
-                        pbf_targets.add(pbf_url)
-
-    input_dir = project_path / "input"
-    if input_dir.is_dir():
-        for pbf_file in input_dir.glob("*.osm.pbf"):
-            pbf_targets.add(pbf_file.name)
-
-    if not pbf_targets:
+    step_data = step_data or {}
+    references = [
+        ref for ref in step_data.get("pbf_references") or step_data.get("download_jobs") or []
+        if isinstance(ref, Mapping)
+    ]
+    known = {region_filename(ref) for ref in references}
+    references.extend(
+        {"filename": pbf_file.name}
+        for pbf_file in sorted((Path(project_path) / "input").glob("*.osm.pbf"))
+        if normalize_pbf_name(pbf_file.name) not in known
+    )
+    if not references:
         return None, None
 
-    def normalize(s: str) -> str:
-        s = str(s).lower().replace("\\", "/").split("/")[-1]
-        s = re.sub(r"^\d{4}-\d{2}-\d{2}_", "", s)
-        s = re.sub(r"-(latest|\d{6})\.osm\.pbf$", "", s)
-        s = s.removesuffix(".osm.pbf").removesuffix(".pbf")
-        s = s.replace("-", "").replace("_", "").replace(" ", "")
-        return s
-
-    norm_targets = {normalize(t) for t in pbf_targets if t}
-
     try:
-        with open(index_path, "r", encoding="utf-8") as f:
-            index_data = json.load(f)
-        features = index_data.get("features", [])
+        features = json.loads(index_path.read_text(encoding="utf-8")).get("features", [])
     except Exception as exc:
         log_fn(f"Hinweis beim Laden des Geofabrik-Index: {exc}")
         return None, None
 
     matched_geoms = []
-    matched_names = []
-
-    for feat in features:
-        props = feat.get("properties", {})
-        fid = props.get("id", "")
-        fname = props.get("name", "")
-        pbf_url = props.get("urls", {}).get("pbf", "") if isinstance(props.get("urls"), dict) else ""
-
-        norm_id = normalize(fid)
-        norm_name = normalize(fname)
-        norm_pbf = normalize(pbf_url)
-
-        if (
-            norm_id in norm_targets
-            or norm_name in norm_targets
-            or norm_pbf in norm_targets
-            or any(t in norm_id or norm_id in t for t in norm_targets if len(t) > 3)
-        ):
-            geom_data = feat.get("geometry")
-            if geom_data:
-                try:
-                    s_geom = shape(geom_data)
-                    if s_geom and not s_geom.is_empty:
-                        matched_geoms.append(s_geom)
-                        matched_names.append(fname or fid)
-                except Exception:
-                    pass
+    matched_names = set()
+    for ref in references:
+        matches = find_region_features(features, ref)
+        if not matches:
+            log_fn(f"Hinweis: OSM-Region {ref.get('name') or ref.get('filename') or '?'} fehlt im Geofabrik-Index.")
+        for feature in matches:
+            matched_geoms.append(make_valid(shape(feature["geometry"])))
+            matched_names.add(feature["properties"].get("name") or feature["properties"].get("id"))
 
     if not matched_geoms:
         return None, None
 
     union_geom = unary_union(matched_geoms)
-    if union_geom is None or union_geom.is_empty:
+    if union_geom.is_empty:
         return None, None
 
-    log_fn(f"OSM-Downloadregion(en) für ADM-Zuschnitt erkannt: {', '.join(set(matched_names))}")
+    log_fn(f"OSM-Downloadregion(en) für ADM-Zuschnitt erkannt: {', '.join(sorted(matched_names))}")
     return union_geom, union_geom.bounds
 
 
