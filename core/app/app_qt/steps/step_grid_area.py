@@ -263,6 +263,11 @@ class GridAreaStepWidget(_Q_WIDGET_BASE):
 
         self._oa_cell_count = self._compute_oa_cell_count()
         self._build_ui()
+        if self.grid_generated:
+            cell_size_m, radius_km = self.generated_grid_params
+            self.cell_size_edit.setText(str(cell_size_m))
+            self.radius_edit.setText(str(radius_km))
+            self.generate_button.setText(self.localizer.get_string("step3_button_update_grid"))
         self._center_map_on_location()
         self.redraw_grid()
         self._emit_status(self.localizer.get_string("step3_status_define_grid"))
@@ -437,6 +442,8 @@ class GridAreaStepWidget(_Q_WIDGET_BASE):
         map_layout.setContentsMargins(0, 0, 0, 0)
         self.canvas = QgsMapCanvas(self.map_host)
         setup_map_canvas(self.canvas, crs_authid=self._location_utm_epsg())
+        # Without this, the grid stays invisible until all background tiles are loaded.
+        self.canvas.setParallelRenderingEnabled(True)
 
         self.osm_layer = self._create_osm_layer()
         if self.osm_layer and self.osm_layer.isValid():
@@ -1160,6 +1167,7 @@ class GridAreaStepWidget(_Q_WIDGET_BASE):
                 self._handle_toggle_result(assign_result)
             return
 
+        previous_cells = {mode: set(cells) for mode, cells in self.selected_cells.items()}
         results = assign_cells_along_lonlat_path(
             self.grid_map_data,
             self.selected_cells,
@@ -1169,7 +1177,7 @@ class GridAreaStepWidget(_Q_WIDGET_BASE):
             lon,
             lat,
         )
-        if results:
+        if results and self.selected_cells != previous_cells:
             self._handle_toggle_result(results[-1])
 
     def _handle_canvas_drag_finished(self) -> None:
