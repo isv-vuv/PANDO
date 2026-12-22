@@ -31,3 +31,5 @@ core/scripts/visum/helper_files/LINKTYPE_Visum.xlsm
 geofabrik-index.json
 geofabrik_sizes.json
 core/data/ghs_pop/ghs_pop_global_tiles/
+core/scripts/download_ghs_pop_tiles.py
+core/scripts/tile_ghs_pop_global.py
