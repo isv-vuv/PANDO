@@ -2,6 +2,7 @@ import os
 import shutil
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 from core.app.app_core.processing import ensure_qgis_scripts_installed
 from core.app.app_core.project import tool_root
@@ -60,21 +61,11 @@ class QgisScriptInstallationTests(unittest.TestCase):
         for fname in os.listdir(models_dir):
             if fname.endswith(".model3") and not any(tag in fname.lower() for tag in ("_v0", "_backup", "_old")):
                 path = os.path.join(models_dir, fname)
-                with open(path, "r", encoding="utf-8") as f:
-                    content = f.read()
+                # QGIS versions write the XML attributes in different orders.
+                options = {node.get("name"): node.get("value") for node in ET.parse(path).getroot()}
                 stem = os.path.splitext(fname)[0]
-                self.assertTrue(
-                    'name="model_group" type="QString" value="PANDO"' in content
-                    or 'value="PANDO" type="QString" name="model_group"' in content
-                    or 'type="QString" name="model_group" value="PANDO"' in content,
-                    f"Model {fname} missing model_group PANDO",
-                )
-                self.assertTrue(
-                    f'name="model_name" type="QString" value="{stem}"' in content
-                    or f'value="{stem}" type="QString" name="model_name"' in content
-                    or f'type="QString" name="model_name" value="{stem}"' in content,
-                    f"Model {fname} missing model_name {stem}",
-                )
+                self.assertEqual(options.get("model_group"), "PANDO", f"Model {fname} missing model_group PANDO")
+                self.assertEqual(options.get("model_name"), stem, f"Model {fname} missing model_name {stem}")
 
 
 if __name__ == "__main__":

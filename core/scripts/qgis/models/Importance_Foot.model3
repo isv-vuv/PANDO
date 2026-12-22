@@ -427,6 +427,76 @@
         </Option>
       </Option>
     </Option>
+    <Option name="native:createspatialindex_1" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="native:createspatialindex" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="780" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Create spatial index" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="850" type="double" />
+      <Option name="component_pos_y" value="780" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="native:createspatialindex_1" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="child_id" value="native:splitlinesbylength_1" type="QString" />
+            <Option name="output_name" value="OUTPUT" type="QString" />
+            <Option name="source" value="1" type="int" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
+    <Option name="native:createspatialindex_2" type="Map">
+      <Option name="active" value="true" type="bool" />
+      <Option name="alg_config" />
+      <Option name="alg_id" value="native:createspatialindex" type="QString" />
+      <Option name="color" value="" type="QString" />
+      <Option name="comment" type="Map">
+        <Option name="color" value="" type="QString" />
+        <Option name="component_description" value="" type="QString" />
+        <Option name="component_height" value="60" type="double" />
+        <Option name="component_pos_x" value="1390" type="double" />
+        <Option name="component_pos_y" value="780" type="double" />
+        <Option name="component_width" value="100" type="double" />
+        <Option name="outputs_collapsed" value="true" type="bool" />
+        <Option name="parameters_collapsed" value="true" type="bool" />
+      </Option>
+      <Option name="component_description" value="Create spatial index" type="QString" />
+      <Option name="component_height" value="30" type="double" />
+      <Option name="component_pos_x" value="490" type="double" />
+      <Option name="component_pos_y" value="780" type="double" />
+      <Option name="component_width" value="200" type="double" />
+      <Option name="dependencies" />
+      <Option name="id" value="native:createspatialindex_2" type="QString" />
+      <Option name="outputs" />
+      <Option name="outputs_collapsed" value="true" type="bool" />
+      <Option name="parameters_collapsed" value="true" type="bool" />
+      <Option name="params" type="Map">
+        <Option name="INPUT" type="List">
+          <Option type="Map">
+            <Option name="child_id" value="gdal:polygonize_1" type="QString" />
+            <Option name="output_name" value="OUTPUT" type="QString" />
+            <Option name="source" value="1" type="int" />
+          </Option>
+        </Option>
+      </Option>
+    </Option>
     <Option name="native:joinattributesbylocation_1" type="Map">
       <Option name="active" value="true" type="bool" />
       <Option name="alg_config" />
@@ -461,14 +531,14 @@
         </Option>
         <Option name="INPUT" type="List">
           <Option type="Map">
-            <Option name="child_id" value="native:splitlinesbylength_1" type="QString" />
+            <Option name="child_id" value="native:createspatialindex_1" type="QString" />
             <Option name="output_name" value="OUTPUT" type="QString" />
             <Option name="source" value="1" type="int" />
           </Option>
         </Option>
         <Option name="JOIN" type="List">
           <Option type="Map">
-            <Option name="child_id" value="gdal:polygonize_1" type="QString" />
+            <Option name="child_id" value="native:createspatialindex_2" type="QString" />
             <Option name="output_name" value="OUTPUT" type="QString" />
             <Option name="source" value="1" type="int" />
           </Option>
@@ -1315,7 +1385,7 @@
   <Option name="help" />
   <Option name="internal_version" value="Version2" type="QString" />
   <Option name="modelVariables" />
-  <Option name="model_group" value="" type="QString" />
+  <Option name="model_group" value="PANDO" type="QString" />
   <Option name="model_name" value="Importance_Foot" type="QString" />
   <Option name="outputGroup" value="" type="QString" />
   <Option name="outputOrder" />
