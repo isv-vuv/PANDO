@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
@@ -70,7 +71,7 @@ class PipelineConfigurationTests(unittest.TestCase):
     def test_phase_a_reuse_returns_existing_outputs_for_unchanged_inputs(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             project = Path(temp_dir) / "project"
-            pbf = Path(temp_dir) / "2026-07-29_germany.osm.pbf"
+            pbf = Path(temp_dir) / f"{date.today():%Y-%m-%d}_germany.osm.pbf"
             pbf.write_bytes(b"osm")
             outputs = {}
             for key, relative in {
@@ -98,7 +99,7 @@ class PipelineConfigurationTests(unittest.TestCase):
     def test_phase_a_reuse_is_rejected_after_pbf_change(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             project = Path(temp_dir) / "project"
-            pbf = Path(temp_dir) / "2026-07-29_germany.osm.pbf"
+            pbf = Path(temp_dir) / f"{date.today():%Y-%m-%d}_germany.osm.pbf"
             pbf.write_bytes(b"osm")
             output = project / "processed/osm/01_input/merged.osm.pbf"
             output.parent.mkdir(parents=True)
@@ -128,7 +129,7 @@ class PipelineConfigurationTests(unittest.TestCase):
     def test_phase_a_only_skips_preparation_and_osmium_when_reusable(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             project = Path(temp_dir) / "project"
-            pbf = Path(temp_dir) / "2026-07-29_germany.osm.pbf"
+            pbf = Path(temp_dir) / f"{date.today():%Y-%m-%d}_germany.osm.pbf"
             pbf.write_bytes(b"osm")
             outputs = {}
             for key in ("merged_pbf", "bound_pa", "osm_cities", "osm_pop_0"):

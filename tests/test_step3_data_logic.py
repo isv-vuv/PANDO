@@ -3,12 +3,24 @@ from types import SimpleNamespace
 import unittest
 
 from core.app.app_core.project import PbfVerification
+from core.app.app_qt.qt_base import QtWidgets
 from core.app.app_qt.steps.step3_data import (
     PbfSearchWorker,
     Step3DataWidget,
     availability_for_job,
     geojson_bounds,
 )
+
+
+_qt_app = None
+
+
+def _initialise_qt_base(widget):
+    """Set up only the QWidget part, so missing optional attributes raise AttributeError."""
+    global _qt_app
+    if QtWidgets is not None:
+        _qt_app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        QtWidgets.QWidget.__init__(widget)
 
 
 class _ButtonStub:
@@ -22,9 +34,11 @@ class _ButtonStub:
 class Step3DataLogicTests(unittest.TestCase):
     def _widget_without_qt_init(self):
         widget = Step3DataWidget.__new__(Step3DataWidget)
+        _initialise_qt_base(widget)
         widget.project_path = "/tmp/project"
         widget.workspace_path = "/tmp"
         widget.data_path = "/tmp/data"
+        widget.geofabrik_index = {}
         widget.download_jobs = [
             {
                 "osm_id": "germany/baden-wuerttemberg",
@@ -139,7 +153,7 @@ class Step3DataLogicTests(unittest.TestCase):
         )
 
         self.assertEqual(
-            availability_for_job({"filename": "bayern-latest.osm.pbf"}, verification),
+            availability_for_job({"filename": "bayern-latest.osm.pbf"}, verification, now=date(2026, 8, 1)),
             "offline",
         )
         self.assertEqual(
@@ -206,6 +220,7 @@ class Step3DataLogicTests(unittest.TestCase):
     def test_start_download_uses_pending_pbf_download_jobs_correctly(self):
         widget = self._widget_without_qt_init()
         widget._last_verification = SimpleNamespace(all_found=True, found_names=["baden-wuerttemberg-latest.osm.pbf"])
+        widget._gadm_selection_status = lambda: (None, [], [])
         checked = []
         widget.check_pbf_files = lambda **kwargs: checked.append(kwargs)
 

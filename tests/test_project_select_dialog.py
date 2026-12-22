@@ -155,6 +155,7 @@ class ProjectSelectDialogTests(unittest.TestCase):
         from core.app.app_qt.qt_base import QtWidgets
         if QtWidgets is None:
             self.skipTest("PyQt/QGIS environment not available")
+        self._app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
         from core.app.app_qt.dialogs.project_select_dialog import ProjectSelectDialog
         with tempfile.TemporaryDirectory() as temp_dir:
             dialog = ProjectSelectDialog(

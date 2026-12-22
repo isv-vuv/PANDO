@@ -6,12 +6,24 @@ import unittest
 from unittest.mock import patch
 
 from core.app.app_core.project import PbfVerification, verify_pbf_files, pending_pbf_download_jobs
+from core.app.app_qt.qt_base import QtWidgets
 from core.app.app_qt.steps.step2_data import (
     PbfSearchWorker,
     Step2DataWidget,
     availability_for_job,
     geojson_bounds,
 )
+
+
+_qt_app = None
+
+
+def _initialise_qt_base(widget):
+    """Set up only the QWidget part, so missing optional attributes raise AttributeError."""
+    global _qt_app
+    if QtWidgets is not None:
+        _qt_app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        QtWidgets.QWidget.__init__(widget)
 
 
 class _ButtonStub:
@@ -25,6 +37,7 @@ class _ButtonStub:
 class Step2DataLogicTests(unittest.TestCase):
     def _widget_without_qt_init(self):
         widget = Step2DataWidget.__new__(Step2DataWidget)
+        _initialise_qt_base(widget)
         widget.project_path = "/tmp/project"
         widget.workspace_path = "/tmp"
         widget.data_path = "/tmp/data"

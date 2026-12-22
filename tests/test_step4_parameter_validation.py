@@ -97,7 +97,7 @@ class ParameterValidationTests(TestCase):
         from core.locales import localizer
 
         localizer.load_translations(os.path.join(tool_root(), "core", "locales"))
-        self.assertEqual(len(Widget._START_STEP_OPTIONS), 8)
+        self.assertEqual(len(Widget._START_STEP_OPTIONS), 9)
         for phase_key, locale_key, default_text in Widget._START_STEP_OPTIONS:
             self.assertTrue(phase_key is None or phase_key in ORDERED_PIPELINE_PHASES)
             for lang in ("de", "en"):
@@ -126,10 +126,10 @@ class ParameterValidationTests(TestCase):
                 manifest,
                 start_from_phase="osm_phase_c",
             )
-            self.assertEqual(forced, {"osm_phase_c", "model5", "model6"})
+            self.assertEqual(forced, {"osm_phase_c", "model5", "model6", "importance_foot"})
             for kept in ("osm_phase_a", "model1", "model2", "model3", "model3_4", "model4"):
                 self.assertIn(kept, manifest["phases"])
-            for cleared in ("osm_phase_c", "model5", "model6"):
+            for cleared in ("osm_phase_c", "model5", "model6", "importance_foot"):
                 self.assertNotIn(cleared, manifest["phases"])
             self.assertTrue(osm_out["merged_pbf"].is_file())
             self.assertFalse(osm_out["network_modified"].exists())
