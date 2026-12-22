@@ -33,7 +33,7 @@ class ResultsMapWidget(_Q_WIDGET_BASE):
         super().__init__(parent)
         require_qgis_qt()
         self.localizer = localizer
-        self.project = QgsProject(self)
+        self.project = QgsProject()
         self._extent = None
         self._loading = False
         self.edit_session = edit_session
@@ -118,8 +118,6 @@ class ResultsMapWidget(_Q_WIDGET_BASE):
         self.edit_bar.hide()
 
         self.canvas = QgsMapCanvas(self)
-        # The canvas stops its render jobs before QObject destroys its project.
-        self.project.setParent(self.canvas)
         self.canvas.setProject(self.project)
         setup_map_canvas(self.canvas)
         self.canvas.setMinimumSize(280, 240)
@@ -175,6 +173,10 @@ class ResultsMapWidget(_Q_WIDGET_BASE):
         self.project.layerTreeRoot().visibilityChanged.connect(self._sync_layers)
         QtWidgets.QApplication.instance().aboutToQuit.connect(self.clear)
         self._set_controls_enabled(False)
+        # QObject deletes children in the order they were added. Added last, the project
+        # outlives the canvas, which stops its render jobs first. As a child of the canvas
+        # it would signal the half-destroyed canvas and freeze the application.
+        self.project.setParent(self)
 
     def _text(self, key):
         return self.localizer.get_string(key)
