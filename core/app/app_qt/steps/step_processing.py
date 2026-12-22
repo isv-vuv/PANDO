@@ -52,11 +52,10 @@ class PipelineWorker(_Q_OBJECT_BASE):
     error_ready = pyqtSignal(str, str) if pyqtSignal is not None else None
     file_locked = pyqtSignal(str, object) if pyqtSignal is not None else None
 
-    def __init__(self, pipeline: UrbanActPipeline, options: dict, *, phase_a_only: bool = False):
+    def __init__(self, pipeline: UrbanActPipeline, options: dict):
         super().__init__()
         self.pipeline = pipeline
         self.options = dict(options)
-        self.phase_a_only = phase_a_only
         self.stop_event = Event()
         self._phase = "Vorbereitung"
 
@@ -92,18 +91,12 @@ class PipelineWorker(_Q_OBJECT_BASE):
             file_locked=self._handle_file_locked,
         )
         try:
-            if self.phase_a_only:
-                result = self.pipeline.run_phase_a_only(
-                    stop_event=self.stop_event, callbacks=callbacks, **self.options
-                )
-                self.finished.emit(result)
-            else:
-                result = self.pipeline.run(
-                    stop_event=self.stop_event,
-                    callbacks=callbacks,
-                    **self.options,
-                )
-                self.finished.emit(result.context)
+            result = self.pipeline.run(
+                stop_event=self.stop_event,
+                callbacks=callbacks,
+                **self.options,
+            )
+            self.finished.emit(result.context)
         except Exception as exc:
             self.error_ready.emit(self._phase, str(exc))
 
@@ -188,7 +181,6 @@ class ProcessingStepWidget(_Q_WIDGET_BASE):
         self._elapsed_seconds = 0
         self._current_phase = self.localizer.get_string("step4_phase_preparation", default="Vorbereitung")
         self._outputs: dict[str, str] = {}
-        self._phase_a_only = False
         self._is_completed = False
         self._stopped_by_user = False
         self.model2_edits: dict[str, QtWidgets.QLineEdit] = {}
@@ -220,7 +212,6 @@ class ProcessingStepWidget(_Q_WIDGET_BASE):
         self._build_ui()
         self._restore_saved_settings()
         self.refresh_readiness()
-        QtCore.QTimer.singleShot(0, self.start_preprocessing)
 
     def _format_initial_int(self, val: int) -> str:
         """Formatiert einen ganzzahligen Parameter mit Tausendertrennpunkten für das Textfeld."""
@@ -783,46 +774,13 @@ class ProcessingStepWidget(_Q_WIDGET_BASE):
                 "min_intensity_level_3": self._read_int_field(self.nw_min_intensity_l3_edit, 10),
             },
         }
-        self._start_worker(options, phase_a_only=False)
+        self._start_worker(options)
 
-    def start_preprocessing(self) -> None:
-        if self._thread is not None:
-            return
-        basic_blockers = pipeline_readiness(self.project_path, self.step_data)
-        basic_blockers = [
-            blocker
-            for blocker in basic_blockers
-            if blocker.startswith(("Projekt", "Keine PBF", "PBF fehlt", "Mindestens eine PA"))
-        ]
-        if basic_blockers:
-            self.log_box.appendPlainText(self.localizer.get_string("step4_log_phase_a_waiting", blockers="; ".join(basic_blockers), default="OSM-Basisdaten warten: " + "; ".join(basic_blockers)))
-            return
-        reusable = UrbanActPipeline(
-            self.project_path, self.step_data
-        ).reusable_phase_a_outputs()
-        if reusable is not None:
-            self._outputs.update(reusable)
-            self.phase_progress.setRange(0, 100)
-            self.phase_progress.setValue(100)
-            self.phase_progress.setFormat(self.localizer.get_string("step4_format_phase_a_ready", default="%p% – OSM-Basisdaten vorhanden"))
-            self.phase_label.setText(self.localizer.get_string("step4_status_phase_a_ready", default="OSM-Basisdaten (Regionen, Siedlungsflächen & Orte) bereits vorhanden"))
-            self.log_box.appendPlainText(
-                self.localizer.get_string("step4_log_phase_a_reused", default="Vorhandene OSM-Basisdaten (zusammengeführtes PBF, Siedlungsflächen, Orte) werden wiederverwendet; keine Neuberechnung nötig.")
-            )
-            for key, path in reusable.items():
-                self.log_box.appendPlainText(f"{key}: {path}")
-            self.status_changed.emit(self.localizer.get_string("step4_status_phase_a_ready", default="OSM-Basisdaten bereits vorhanden"))
-            self.refresh_readiness()
-            return
-        self._start_worker({}, phase_a_only=True)
-
-    def _start_worker(self, options: dict, *, phase_a_only: bool) -> None:
-        self._phase_a_only = phase_a_only
+    def _start_worker(self, options: dict) -> None:
         self._thread = QtCore.QThread()
         self._worker = PipelineWorker(
             UrbanActPipeline(self.project_path, self.step_data),
             options,
-            phase_a_only=phase_a_only,
         )
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
@@ -956,18 +914,13 @@ class ProcessingStepWidget(_Q_WIDGET_BASE):
         self.phase_progress.setValue(100)
         self.overall_progress.stop_animation()
         self.phase_progress.stop_animation()
-        if self._phase_a_only:
-            self.phase_label.setText(self.localizer.get_string("step4_status_phase_a_done", default="OSM-Basisdaten (Regionen, Siedlungsflächen & Orte) aufbereitet"))
-            self.log_box.appendPlainText(self.localizer.get_string("step4_log_phase_a_done", default="OSM-Basisdaten aufbereitet; Modellverarbeitung kann gestartet werden."))
-            self.status_changed.emit(self.localizer.get_string("step4_status_phase_a_done", default="OSM-Basisdaten aufbereitet"))
-        else:
-            self._is_completed = True
-            self._stopped_by_user = False
-            self.overall_progress.setValue(100)
-            self.phase_label.setText(self.localizer.get_string("step4_status_completed", default="Abgeschlossen"))
-            self.log_box.appendPlainText(self.localizer.get_string("step4_log_pipeline_completed", default="Pipeline vollständig abgeschlossen."))
-            self.status_changed.emit(self.localizer.get_string("step4_status_pipeline_done", default="Pipeline abgeschlossen"))
-            self.refresh_readiness()
+        self._is_completed = True
+        self._stopped_by_user = False
+        self.overall_progress.setValue(100)
+        self.phase_label.setText(self.localizer.get_string("step4_status_completed", default="Abgeschlossen"))
+        self.log_box.appendPlainText(self.localizer.get_string("step4_log_pipeline_completed", default="Pipeline vollständig abgeschlossen."))
+        self.status_changed.emit(self.localizer.get_string("step4_status_pipeline_done", default="Pipeline abgeschlossen"))
+        self.refresh_readiness()
 
     def _handle_file_locked(self, filepath: str, sync_tuple: tuple) -> None:
         event, result = sync_tuple
